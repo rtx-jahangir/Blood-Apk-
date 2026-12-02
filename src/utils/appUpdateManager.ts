@@ -237,6 +237,8 @@ export function initAppUpdateManager(): void {
     } catch {}
   });
 
+  const intervalIds: number[] = [];
+
   if (import.meta.env.DEV && 'serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then((registrations) => {
       for (const registration of registrations) {
@@ -260,32 +262,46 @@ export function initAppUpdateManager(): void {
       onRegisteredSW(_swUrl, registration) {
         if (registration) {
           swRegistrationRef = registration;
-          window.setInterval(() => {
+          const swTimer = window.setInterval(() => {
             if (document.visibilityState === 'visible') {
               registration.update().catch(() => {});
             }
           }, 120_000);
+          intervalIds.push(swTimer);
         }
       },
     });
   }
 
   // Check for newly deployed builds whenever the user brings the app/APK to foreground (throttled)
-  document.addEventListener('visibilitychange', () => {
+  const onVisChange = () => {
     if (document.visibilityState === 'visible') {
       void checkForDeployedBuildUpdateNow(false);
     }
-  });
+  };
+  document.addEventListener('visibilitychange', onVisChange);
 
+  let initialTimer: number | null = null;
   // Periodic lightweight check every 2 minutes in production
   if (!import.meta.env.DEV) {
-    window.setTimeout(() => {
+    initialTimer = window.setTimeout(() => {
       void checkForDeployedBuildUpdateNow(true);
     }, 8_000);
-    window.setInterval(() => {
+    const buildTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void checkForDeployedBuildUpdateNow(false);
       }
     }, 120_000);
+    intervalIds.push(buildTimer);
   }
+
+  window.addEventListener(
+    'pagehide',
+    () => {
+      if (initialTimer !== null) window.clearTimeout(initialTimer);
+      for (const id of intervalIds) window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisChange);
+    },
+    { once: true }
+  );
 }

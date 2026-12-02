@@ -57,15 +57,44 @@ let adminVerifyInFlight: {
   uid: string;
   promise: Promise<ServerAdminVerificationResult>;
 } | null = null;
+const adminVerifyResultCache = new Map<
+  string,
+  { expiresAtMs: number; result: ServerAdminVerificationResult }
+>();
+let adminVerifyBackoffUntilMs = 0;
+const ADMIN_VERIFY_RESULT_TTL_MS = 5 * 60_000;
 
 /**
  * Verifies Admin / Super-Owner role strictly against the server-side Neon PostgreSQL RBAC & lockout shield.
  */
-export async function verifyAdminWithMainServer(): Promise<ServerAdminVerificationResult> {
-  const currentUid = auth.currentUser?.uid;
-  if (mainServerApiMissing || isServerBackedOff() || !currentUid) {
+export async function verifyAdminWithMainServer(options?: {
+  forceRefresh?: boolean;
+}): Promise<ServerAdminVerificationResult> {
+  const currentUser = auth.currentUser;
+  const currentUid = currentUser?.uid;
+  if (mainServerApiMissing || !currentUid) {
     return { ok: false, isAdmin: false, role: 'USER' };
   }
+
+  if (!options?.forceRefresh && (currentUser.role === 'USER' || currentUser.role === 'GUEST')) {
+    return { ok: true, isAdmin: false, role: 'USER' };
+  }
+
+  const cached = adminVerifyResultCache.get(currentUid);
+  if (!options?.forceRefresh && cached && cached.expiresAtMs > Date.now()) {
+    return cached.result;
+  }
+
+  if (Date.now() < adminVerifyBackoffUntilMs) {
+    return {
+      ok: false,
+      isAdmin: false,
+      role: 'USER',
+      lockedOut: true,
+      retryAfterSec: Math.max(1, Math.ceil((adminVerifyBackoffUntilMs - Date.now()) / 1000)),
+    };
+  }
+
   if (adminVerifyInFlight && adminVerifyInFlight.uid === currentUid) {
     return adminVerifyInFlight.promise;
   }
@@ -81,26 +110,38 @@ export async function verifyAdminWithMainServer(): Promise<ServerAdminVerificati
         return { ok: false, isAdmin: false, role: 'USER' };
       }
       if (resp.status >= 500) {
-        triggerServerBackoff();
+        adminVerifyBackoffUntilMs = Date.now() + 60_000;
         return { ok: false, isAdmin: false, role: 'USER' };
       }
       const data = await resp.json().catch(() => ({}));
       if (resp.status === 429) {
         const retrySec = Math.max(60, Number(data?.retryAfterSec) || 900);
-        triggerServerBackoff(retrySec * 1000);
-        return {
+        adminVerifyBackoffUntilMs = Date.now() + retrySec * 1000;
+        const lockedResult: ServerAdminVerificationResult = {
           ok: false,
           isAdmin: false,
           role: 'USER',
           lockedOut: true,
           retryAfterSec: retrySec,
         };
+        adminVerifyResultCache.set(currentUid, {
+          expiresAtMs: adminVerifyBackoffUntilMs,
+          result: lockedResult,
+        });
+        return lockedResult;
       }
-      return {
+      const result: ServerAdminVerificationResult = {
         ok: Boolean(resp.ok && data?.ok),
         isAdmin: Boolean(resp.ok && data?.isAdmin),
         role: (data?.role as ServerAdminVerificationResult['role']) || 'USER',
       };
+      if (resp.ok) {
+        adminVerifyResultCache.set(currentUid, {
+          expiresAtMs: Date.now() + ADMIN_VERIFY_RESULT_TTL_MS,
+          result,
+        });
+      }
+      return result;
     } catch {
       return { ok: false, isAdmin: false, role: 'USER' };
     } finally {

@@ -268,6 +268,11 @@ export async function apiFetch(
         credentials: init.credentials || 'include',
       });
       const bodyText = await resp.text();
+      if (resp.status === 429) {
+        const retryHeader = Number(resp.headers.get('retry-after') || '0');
+        const backoffSec = Number.isFinite(retryHeader) && retryHeader > 0 ? Math.min(900, retryHeader) : 60;
+        globalGetRateLimitUntilMs = Math.max(globalGetRateLimitUntilMs, Date.now() + backoffSec * 1000);
+      }
       const headerEntries: [string, string][] = [];
       resp.headers.forEach((v, k) => headerEntries.push([k, v]));
       const snap = { status: resp.status, headers: headerEntries, bodyText };
@@ -616,6 +621,8 @@ function closeRealtimeTransports(): void {
   }
 }
 
+let globalGetRateLimitUntilMs = 0;
+
 async function resolveRealtimeTransportCapabilities(): Promise<{
   websocket: boolean;
   sse: boolean;
@@ -662,16 +669,13 @@ async function resolveRealtimeTransportCapabilities(): Promise<{
         }
       }
     } catch {
-      // Fall through to safe default
+      // Fall through to fail-closed default
     }
 
-    // Fail safely on Vercel serverless or unreachable capability probe to avoid console WS spam
-    const isLikelyServerlessHost =
-      typeof window !== 'undefined' &&
-      /\.vercel\.app$/i.test(window.location.hostname);
+    // Fail closed on Vercel, custom serverless domains, or unavailable capability probes so we never spam wss://.../ws errors
     const fallback = {
-      websocket: !isLikelyServerlessHost,
-      sse: !isLikelyServerlessHost,
+      websocket: false,
+      sse: false,
     };
     realtimeCapsCache = fallback;
     return fallback;
@@ -887,6 +891,10 @@ function createRealtimePoller(
 
   const runSafe = (forceEvenIfHidden = false, bypassCooldown = false) => {
     if (disposed || inFlight || typeof fetch !== 'function') return;
+    const now = Date.now();
+    if (now < globalGetRateLimitUntilMs) {
+      return;
+    }
     if (
       !forceEvenIfHidden &&
       typeof document !== 'undefined' &&
@@ -894,7 +902,6 @@ function createRealtimePoller(
     ) {
       return;
     }
-    const now = Date.now();
     if (!bypassCooldown && lastRunStartedAt > 0 && now - lastRunStartedAt < minCooldownMs) {
       return;
     }
