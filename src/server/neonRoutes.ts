@@ -1,7 +1,8 @@
 import { Router, type Request, type Response } from 'express';
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { ensureMainPostgresReady, type BloodSearchDatabase } from '../db/index.ts';
+import { ensureMainPostgresReady, resetNeonSchemaHealthFlag, type BloodSearchDatabase } from '../db/index.ts';
+import { redactDatabaseUrl } from '../db/neonConfig.ts';
 import { users } from '../db/schema.ts';
 import { evaluateNeonHealthAndLimits } from '../db/neonMonitor.ts';
 import {
@@ -277,10 +278,53 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
       });
       return;
     }
-    console.error(
-      '[NeonApiRouter] Unhandled database/API error:',
-      err instanceof Error ? err.name : 'UnknownError'
-    );
+    const errObj = err && typeof err === 'object' ? (err as Record<string, unknown>) : null;
+    const errCode = typeof errObj?.code === 'string' ? errObj.code : '';
+    const errTable = typeof errObj?.table === 'string' ? errObj.table : '';
+    const errCol = typeof errObj?.column === 'string' ? errObj.column : '';
+    const safeMsg = err instanceof Error ? redactDatabaseUrl(err.message) : 'UnknownError';
+
+    if (
+      errCode === '42703' ||
+      errCode === '42P01' ||
+      errCode === 'ECONNREFUSED' ||
+      errCode === 'ECONNRESET' ||
+      errCode === 'ETIMEDOUT' ||
+      errCode === 'ENOTFOUND' ||
+      errCode === '57P01' ||
+      errCode === '08006' ||
+      errCode === '08001' ||
+      errCode === '53300'
+    ) {
+      resetNeonSchemaHealthFlag();
+    }
+
+    console.error('[NeonApiRouter] Unhandled database/API error:', {
+      name: err instanceof Error ? err.name : 'UnknownError',
+      code: errCode || undefined,
+      table: errTable || undefined,
+      column: errCol || undefined,
+      message: safeMsg.slice(0, 240),
+    });
+
+    if (
+      errCode === 'ECONNREFUSED' ||
+      errCode === 'ECONNRESET' ||
+      errCode === 'ETIMEDOUT' ||
+      errCode === 'ENOTFOUND' ||
+      errCode === '57P01' ||
+      errCode === '08006' ||
+      errCode === '08001' ||
+      errCode === '53300'
+    ) {
+      res.status(503).json({
+        ok: false,
+        code: 'DATABASE_TEMPORARILY_UNAVAILABLE',
+        message: 'Database connection is temporarily busy. Please try again in a moment.',
+      });
+      return;
+    }
+
     res.status(500).json({
       ok: false,
       code: 'INTERNAL_DATABASE_ERROR',

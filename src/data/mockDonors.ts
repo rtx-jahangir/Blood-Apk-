@@ -54,10 +54,6 @@ export const LEGACY_FAKE_AUDIT_IDS: ReadonlySet<string> = new Set([
 ]);
 
 export const LEGACY_FAKE_NAMES: ReadonlySet<string> = new Set([
-  'tanvir',
-  'tanvir ahmed',
-  'তানভীর',
-  'তানভীর আহমেদ',
   'তানভীর আহমেদ (tanvir ahmed)',
   'ফারহানা হক (farhana haque)',
   'রাকিব হাসান (rakib hasan)',
@@ -72,17 +68,6 @@ export const LEGACY_FAKE_NAMES: ReadonlySet<string> = new Set([
   'মোহাম্মদ রফিক (md. rafiq)',
   'আফসানা রহমান (afsana rahman)',
   'আব্দুল কাদের (abdul kader)',
-  'dr. nusrat tazin',
-  'nusrat tazin',
-  'ডা. নুসরাত তাজিন',
-  'tasnim ferdousi',
-  'তাসনিম ফেরদৌসী',
-  'dr. mahbub alam',
-  'mahbub alam',
-  'kamrul hasan',
-  'sabbir hossain',
-  'farzana yasmin',
-  'tareq rahman',
 ]);
 
 export const SEED_DONOR_IDS: ReadonlySet<string> = LEGACY_FAKE_DONOR_IDS;
@@ -108,7 +93,9 @@ export function isFakePersonName(name?: string): boolean {
   if (!name) return false;
   const lower = name.trim().toLowerCase();
   if (LEGACY_FAKE_NAMES.has(lower)) return true;
-  return /^(fake\b|demo\b|test user\b|test donor\b|dummy\b|sample\b)/i.test(lower);
+  return /^(fake user\b|fake donor\b|demo user\b|demo donor\b|test user\b|test donor\b|dummy user\b|dummy donor\b|sample user\b|sample donor\b)/i.test(
+    lower
+  );
 }
 
 export function isSeedDonorId(id?: string): boolean {

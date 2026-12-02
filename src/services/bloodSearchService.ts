@@ -94,6 +94,19 @@ export const DEFAULT_AVATAR_DATA_URI =
 const NATIVE_SESSION_STORAGE_KEY = 'bloodsearch_native_opaque_session_v1';
 let inMemoryCsrfToken = '';
 let inMemorySessionToken = '';
+let profileRegistrationInProgressCount = 0;
+
+export function setProfileRegistrationInProgress(inProgress: boolean): void {
+  profileRegistrationInProgressCount = Math.max(
+    0,
+    profileRegistrationInProgressCount + (inProgress ? 1 : -1)
+  );
+}
+
+export function isProfileRegistrationInProgress(): boolean {
+  return profileRegistrationInProgressCount > 0;
+}
+
 let dynamicGoogleClientId = GOOGLE_OAUTH_CLIENT_ID;
 let cachedUserFullSnapshot: {
   user: Record<string, unknown> | null;
@@ -120,8 +133,10 @@ function scrubLegacyBrowserTokenStorage(): void {
 function loadNativeSessionTokenIfApplicable(): string {
   scrubLegacyBrowserTokenStorage();
   if (inMemorySessionToken) return inMemorySessionToken;
-  if (typeof window === 'undefined' || !isNativeCapacitorApp()) return '';
+  if (typeof window === 'undefined') return '';
   try {
+    // Persist opaque session token in origin-scoped sessionStorage (both Native APK and web/iframe tabs)
+    // so page reloads inside cross-site iframes (which often block 3P cookies) never log the user out.
     const raw = sessionStorage.getItem(NATIVE_SESSION_STORAGE_KEY) || '';
     if (raw && raw.startsWith('bs_sess_')) {
       inMemorySessionToken = raw;
@@ -140,7 +155,7 @@ function persistSessionTokens(params: { csrfToken?: string; sessionToken?: strin
   }
   if (params.sessionToken) {
     inMemorySessionToken = params.sessionToken;
-    if (typeof window !== 'undefined' && isNativeCapacitorApp()) {
+    if (typeof window !== 'undefined') {
       try {
         sessionStorage.setItem(NATIVE_SESSION_STORAGE_KEY, params.sessionToken);
       } catch {
@@ -368,25 +383,14 @@ export async function hydrateSessionFromServer(): Promise<User | null> {
       credentials: 'include',
     });
     if (!res.ok) {
-      clearSessionTokens();
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.removeItem('bloodsearch_current_user');
-          window.dispatchEvent(new Event('bloodsearch_user_changed'));
-        } catch {}
-      }
-      emitAuthUserChanged(null);
-      return null;
+      // Transient server/network/rate-limit error: preserve existing session & local user data
+      return auth.currentUser;
     }
     const data = await res.json().catch(() => null);
     if (!data?.ok || !data?.authenticated || !data?.user?.uid) {
       clearSessionTokens();
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.removeItem('bloodsearch_current_user');
-          window.dispatchEvent(new Event('bloodsearch_user_changed'));
-        } catch {}
-      }
+      // Preserve locally saved user profile cache (local_donor_* or pending draft or offline profile)
+      // instead of auto-deleting it when a cookie/session is absent; explicit Sign Out/Delete clears it.
       emitAuthUserChanged(null);
       return null;
     }
@@ -414,7 +418,11 @@ export async function hydrateSessionFromServer(): Promise<User | null> {
         const parsedExisting = existingRaw ? JSON.parse(existingRaw) : null;
         const resolvedUid = String(usr?.uid || dp?.userUid || '');
         const existing =
-          parsedExisting && parsedExisting.id === resolvedUid ? parsedExisting : null;
+          parsedExisting &&
+          (parsedExisting.id === resolvedUid ||
+            (!dp && typeof parsedExisting.id === 'string' && parsedExisting.id.startsWith('local_donor_')))
+            ? parsedExisting
+            : null;
         const rawPhone = String(pc?.phoneE164 || existing?.phone || '');
         const safePhone =
           rawPhone && rawPhone !== '01700000000' && rawPhone !== '01711000000'
@@ -434,7 +442,7 @@ export async function hydrateSessionFromServer(): Promise<User | null> {
 
         const resolvedAccount: UserAccount = {
           id: resolvedUid,
-          name: dp?.publicName || usr?.displayName || existing?.name || usr?.email?.split('@')[0] || 'Blood Donor',
+          name: dp?.publicName || existing?.name || usr?.displayName || usr?.email?.split('@')[0] || 'Blood Donor',
           email: usr?.email || existing?.email || '',
           phone: safePhone,
           whatsappPhone: safeWa,
@@ -443,7 +451,7 @@ export async function hydrateSessionFromServer(): Promise<User | null> {
           division: existing?.division || 'dhaka',
           district: dp?.district || usr?.district || existing?.district || 'dhaka',
           upazila: dp?.upazila || dp?.area || usr?.area || existing?.upazila || '',
-          photoUrl: dp?.avatarUrl || usr?.photoUrl || existing?.photoUrl || DEFAULT_AVATAR_DATA_URI,
+          photoUrl: dp?.avatarUrl || existing?.photoUrl || usr?.photoUrl || DEFAULT_AVATAR_DATA_URI,
           role: isServerAdmin ? 'ADMIN' : 'USER',
           authSource: 'NEON_OIDC',
           verifiedStatus: Boolean(usr?.emailVerified || usr?.uid),
@@ -451,18 +459,18 @@ export async function hydrateSessionFromServer(): Promise<User | null> {
           age: typeof dp?.age === 'number' ? dp.age : (typeof existing?.age === 'number' ? existing.age : undefined),
           gender: dp?.gender || existing?.gender || undefined,
           weightKg: typeof dp?.weightKg === 'number' ? dp.weightKg : (typeof existing?.weightKg === 'number' ? existing.weightKg : undefined),
-          availableToDonate: dp ? Boolean(dp.isAvailable) && Boolean(safePhone) : false,
+          availableToDonate: dp ? Boolean(dp.isAvailable) && Boolean(safePhone) : Boolean(existing?.availableToDonate && safePhone),
           availabilityStatus: dp?.availabilityStatus || existing?.availabilityStatus || 'AVAILABLE',
           availabilityConfirmedAtMs: dp?.lastAvailabilityConfirmedAt
             ? new Date(dp.lastAvailabilityConfirmedAt).getTime()
             : existing?.availabilityConfirmedAtMs || Date.now(),
-          shareDirectContact: dp ? Boolean(dp.shareDirectContact) : true,
+          shareDirectContact: dp ? Boolean(dp.shareDirectContact) : existing?.shareDirectContact !== false,
           contactVisibility: dp?.contactVisibility || existing?.contactVisibility || 'PUBLIC_OPT_IN',
-          allowCall: true,
-          allowWhatsApp: true,
-          allowSms: true,
-          emergencyAlertsOptIn: true,
-          alertsPaused: false,
+          allowCall: existing?.allowCall !== false,
+          allowWhatsApp: existing?.allowWhatsApp !== false,
+          allowSms: existing?.allowSms !== false,
+          emergencyAlertsOptIn: existing?.emergencyAlertsOptIn !== false,
+          alertsPaused: existing?.alertsPaused === true,
           lastDonationDate: dp?.lastDonationDate
             ? new Date(dp.lastDonationDate).toISOString().slice(0, 10)
             : existing?.lastDonationDate || '',
@@ -470,7 +478,7 @@ export async function hydrateSessionFromServer(): Promise<User | null> {
           createdAt: dp?.createdAt || existing?.createdAt || new Date().toISOString(),
         };
 
-        if (typeof window !== 'undefined') {
+        if (typeof window !== 'undefined' && !isProfileRegistrationInProgress()) {
           localStorage.setItem('bloodsearch_current_user', JSON.stringify(resolvedAccount));
           window.dispatchEvent(new Event('bloodsearch_user_changed'));
         }
@@ -1154,6 +1162,9 @@ export async function compressAvatarIfNeeded(dataUrlOrHttp: string): Promise<str
   if (!dataUrlOrHttp) {
     return DEFAULT_AVATAR_DATA_URI;
   }
+  if (dataUrlOrHttp === DEFAULT_AVATAR_DATA_URI) {
+    return DEFAULT_AVATAR_DATA_URI;
+  }
   if (!dataUrlOrHttp.startsWith('data:image')) {
     const httpsUpgraded = dataUrlOrHttp.replace(/^http:\/\//i, 'https://');
     if (!/^https:\/\//i.test(httpsUpgraded) || httpsUpgraded.length > 2048) {
@@ -1161,8 +1172,12 @@ export async function compressAvatarIfNeeded(dataUrlOrHttp: string): Promise<str
     }
     return httpsUpgraded;
   }
-  if (dataUrlOrHttp.length <= 65000 || typeof document === 'undefined') {
+  const isSupportedRaster = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(dataUrlOrHttp);
+  if (isSupportedRaster && dataUrlOrHttp.length <= 65000) {
     return dataUrlOrHttp;
+  }
+  if (typeof document === 'undefined') {
+    return isSupportedRaster && dataUrlOrHttp.length <= 240000 ? dataUrlOrHttp : DEFAULT_AVATAR_DATA_URI;
   }
   return new Promise((resolve) => {
     const img = new Image();
@@ -2663,13 +2678,28 @@ export async function ensureUserAutoSyncedInFirestore(
   activeUser: User
 ): Promise<UserAccount | null> {
   if (!activeUser?.uid) return null;
+  if (isProfileRegistrationInProgress()) {
+    return null;
+  }
 
-  // Flush any valid pending profile draft saved while signed out
+  // Flush any valid pending profile draft (or guest local_donor_ profile) saved while signed out
   if (typeof window !== 'undefined') {
     try {
       const rawDraft = localStorage.getItem('bloodsearch_pending_profile_draft');
-      if (rawDraft) {
-        const parsedDraft = JSON.parse(rawDraft);
+      const fallbackRaw = !rawDraft ? localStorage.getItem('bloodsearch_current_user') : null;
+      const parsedDraft = rawDraft
+        ? JSON.parse(rawDraft)
+        : fallbackRaw
+          ? JSON.parse(fallbackRaw)
+          : null;
+
+      const isEligibleDraft =
+        Boolean(rawDraft) ||
+        (parsedDraft &&
+          typeof parsedDraft.id === 'string' &&
+          (parsedDraft.id === activeUser.uid || parsedDraft.id.startsWith('local_donor_')));
+
+      if (isEligibleDraft && parsedDraft) {
         const draftFb = normalizeFacebookProfileUrl(parsedDraft?.facebookUrl);
         const validBloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
         if (
@@ -2677,7 +2707,7 @@ export async function ensureUserAutoSyncedInFirestore(
           !isFakePersonName(parsedDraft.name) &&
           parsedDraft?.phone &&
           parsedDraft.phone !== '01700000000' &&
-          draftFb &&
+          parsedDraft.phone !== '01711000000' &&
           validBloodGroups.includes(parsedDraft.bloodGroup)
         ) {
           const isAdmin = await checkIsVerifiedAdminInFirestore(activeUser);
@@ -2687,7 +2717,7 @@ export async function ensureUserAutoSyncedInFirestore(
             email: activeUser.email || `${activeUser.uid.slice(0, 8)}@bloodsearch.bd`,
             phone: String(parsedDraft.phone).trim(),
             whatsappPhone: String(parsedDraft.whatsappPhone || parsedDraft.phone).trim(),
-            facebookUrl: draftFb,
+            facebookUrl: draftFb || undefined,
             bloodGroup: parsedDraft.bloodGroup as BloodGroup,
             division: String(parsedDraft.division || 'dhaka'),
             district: String(parsedDraft.district || 'dhaka'),
@@ -2695,14 +2725,14 @@ export async function ensureUserAutoSyncedInFirestore(
             photoUrl: parsedDraft.photoUrl || activeUser.photoURL || DEFAULT_AVATAR_DATA_URI,
             role: isAdmin ? 'ADMIN' : 'USER',
             verifiedStatus: true,
-            idCardNumber: `BS-${activeUser.uid.slice(0, 6).toUpperCase()}`,
+            idCardNumber: `BS-${activeUser.uid.slice(-6).toUpperCase()}`,
             age: Number(parsedDraft.age) || 25,
             gender: parsedDraft.gender || 'MALE',
             weightKg: Number(parsedDraft.weightKg) || 60,
             availableToDonate: parsedDraft.availableToDonate !== false,
             shareDirectContact: parsedDraft.shareDirectContact !== false,
-            totalDonations: 0,
-            createdAt: new Date().toISOString(),
+            totalDonations: Number(parsedDraft.totalDonations) || 0,
+            createdAt: parsedDraft.createdAt || new Date().toISOString(),
           };
           const draftDonor: Donor = {
             id: activeUser.uid,
@@ -2716,7 +2746,7 @@ export async function ensureUserAutoSyncedInFirestore(
             facebookUrl: draftAccount.facebookUrl,
             available: draftAccount.availableToDonate,
             lastDonatedDate: '',
-            totalDonations: 0,
+            totalDonations: draftAccount.totalDonations || 0,
             verifiedBadge: isAdmin,
             rating: 5.0,
             reviewsCount: 0,
@@ -2735,7 +2765,7 @@ export async function ensureUserAutoSyncedInFirestore(
         }
       }
     } catch {
-      // Ignore draft sync failure
+      // Keep pending draft intact so it retries on next sign-in/sync cycle
     }
   }
 
@@ -2848,7 +2878,7 @@ export async function registerSmartAccountInFirestore(params: {
       phone: normalizedPhone,
       whatsappNumber: normalizedWa || normalizedPhone,
       facebookProfileUrl: cleanFbUrl,
-      avatarUrl: safeAvatar,
+      avatarUrl: safeAvatar && safeAvatar !== DEFAULT_AVATAR_DATA_URI ? safeAvatar : null,
       isAvailable: resolvedAvailable,
       availabilityStatus:
         resolvedStatus === 'DND'
@@ -2879,13 +2909,15 @@ export async function registerSmartAccountInFirestore(params: {
   const serverSmartId = json?.profile?.donorSmartId;
   if (serverSmartId) {
     account.idCardNumber = String(serverSmartId);
-    donor.id = firebaseUser.uid;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('bloodsearch_current_user', JSON.stringify(account));
-        window.dispatchEvent(new Event('bloodsearch_user_changed'));
-      } catch {}
-    }
+  }
+  account.id = firebaseUser.uid;
+  donor.id = firebaseUser.uid;
+  donor.isCloudRecord = true;
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem('bloodsearch_current_user', JSON.stringify(account));
+      window.dispatchEvent(new Event('bloodsearch_user_changed'));
+    } catch {}
   }
 }
 
@@ -3982,6 +4014,11 @@ export async function updateDonorAvailabilityAndConsentInFirestore(
       : currentAccount.shareDirectContact !== false;
   const vis = prefs.contactVisibility || currentAccount.contactVisibility || 'PUBLIC_OPT_IN';
 
+  const safeSyncedAvatar =
+    currentAccount.photoUrl && currentAccount.photoUrl !== DEFAULT_AVATAR_DATA_URI
+      ? await compressAvatarIfNeeded(currentAccount.photoUrl)
+      : null;
+
   const res = await apiFetch('/api/v1/donors/profile', {
     method: 'POST',
     body: JSON.stringify({
@@ -3997,7 +4034,8 @@ export async function updateDonorAvailabilityAndConsentInFirestore(
       phone: prefs.phone || currentAccount.phone,
       whatsappNumber: prefs.whatsappPhone || currentAccount.whatsappPhone || currentAccount.phone,
       facebookProfileUrl: currentAccount.facebookUrl || null,
-      avatarUrl: currentAccount.photoUrl || null,
+      avatarUrl:
+        safeSyncedAvatar && safeSyncedAvatar !== DEFAULT_AVATAR_DATA_URI ? safeSyncedAvatar : null,
       isAvailable: available,
       availabilityStatus:
         prefs.availabilityStatus === 'DND'

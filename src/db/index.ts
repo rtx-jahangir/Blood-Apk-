@@ -45,22 +45,75 @@ function isServerlessEnvironment(env: NodeJS.ProcessEnv): boolean {
   );
 }
 
+const SCHEMA_EVOLUTION_ALTERS: readonly string[] = [
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "phone_hint" varchar(32)`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "blood_group" varchar(5)`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "district" varchar(80)`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "area" varchar(160)`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "preferred_language" varchar(8) DEFAULT 'bn' NOT NULL`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "family_circle_json" jsonb DEFAULT '[]'::jsonb`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "avatar_url" text`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "age" integer`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "gender" varchar(20)`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "weight_kg" integer`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "upazila" varchar(100)`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "masked_phone_hint" varchar(32)`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "has_whatsapp" boolean DEFAULT false NOT NULL`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "has_facebook" boolean DEFAULT false NOT NULL`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "bio" text`,
+  `ALTER TABLE "donor_profiles" ADD COLUMN IF NOT EXISTS "last_availability_confirmed_at" timestamp with time zone`,
+  `ALTER TABLE "private_contacts" ADD COLUMN IF NOT EXISTS "whatsapp_number" varchar(24)`,
+  `ALTER TABLE "private_contacts" ADD COLUMN IF NOT EXISTS "facebook_profile_url" text`,
+  `ALTER TABLE "private_contacts" ADD COLUMN IF NOT EXISTS "exact_street_address" text`,
+  `ALTER TABLE "private_contacts" ADD COLUMN IF NOT EXISTS "contact_visibility" varchar(28) DEFAULT 'REQUEST_ONLY' NOT NULL`,
+];
+
+export function resetNeonSchemaHealthFlag(): void {
+  neonConnectionHealthy = false;
+  neonBootstrapPromise = null;
+}
+
 async function ensureNeonPoolSchemaReady(pool: pg.Pool, info: ValidatedNeonConnectionInfo): Promise<boolean> {
   if (neonConnectionHealthy) return true;
   if (!neonBootstrapPromise) {
     neonBootstrapPromise = (async () => {
       try {
-        const checkRes = await pool.query<{ cnt: number }>(
-          `SELECT COUNT(*)::int AS cnt
-           FROM information_schema.tables
-           WHERE table_schema = 'public'
-             AND table_name IN ('users', 'auth_identities', 'login_sessions', 'donor_profiles', 'contact_requests', 'direct_messages', 'reports')`
-        );
-        if (Number(checkRes.rows[0]?.cnt) < 7) {
+        const [tableRes, colRes] = await Promise.all([
+          pool.query<{ cnt: number }>(
+            `SELECT COUNT(*)::int AS cnt
+             FROM information_schema.tables
+             WHERE table_schema = 'public'
+               AND table_name IN (
+                 'users', 'auth_identities', 'login_sessions', 'donor_profiles',
+                 'private_contacts', 'user_consents', 'audit_logs',
+                 'contact_requests', 'direct_messages', 'reports'
+               )`
+          ),
+          pool.query<{ cnt: number }>(
+            `SELECT COUNT(*)::int AS cnt
+             FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND (
+                 (table_name = 'users' AND column_name IN ('phone_hint', 'blood_group', 'district', 'area', 'preferred_language', 'family_circle_json'))
+                 OR (table_name = 'donor_profiles' AND column_name IN ('avatar_url', 'age', 'gender', 'weight_kg', 'upazila', 'masked_phone_hint', 'has_whatsapp', 'has_facebook', 'bio', 'last_availability_confirmed_at'))
+                 OR (table_name = 'private_contacts' AND column_name IN ('whatsapp_number', 'facebook_profile_url', 'exact_street_address', 'contact_visibility'))
+               )`
+          ),
+        ]);
+
+        const needsTables = Number(tableRes.rows[0]?.cnt) < 10;
+        const needsCols = Number(colRes.rows[0]?.cnt) < 20;
+
+        if (needsTables || needsCols) {
           const client = await pool.connect();
           try {
-            for (const stmt of CORE_BOOTSTRAP_STATEMENTS) {
-              await client.query(stmt);
+            if (needsTables) {
+              for (const stmt of CORE_BOOTSTRAP_STATEMENTS) {
+                await client.query(stmt);
+              }
+            }
+            for (const alterStmt of SCHEMA_EVOLUTION_ALTERS) {
+              await client.query(alterStmt);
             }
           } finally {
             client.release();
@@ -189,14 +242,37 @@ export async function ensureMainPostgresReady(
           await client.waitReady;
         }
 
-        const checkRes = await client.query<{ cnt: number }>(
-          `SELECT COUNT(*)::int AS cnt
-           FROM information_schema.tables
-           WHERE table_schema = 'public'
-             AND table_name IN ('users', 'auth_identities', 'login_sessions', 'donor_profiles', 'contact_requests', 'direct_messages', 'reports')`
-        );
-        if (Number(checkRes.rows[0]?.cnt) < 7) {
+        const [tableRes, colRes] = await Promise.all([
+          client.query<{ cnt: number }>(
+            `SELECT COUNT(*)::int AS cnt
+             FROM information_schema.tables
+             WHERE table_schema = 'public'
+               AND table_name IN (
+                 'users', 'auth_identities', 'login_sessions', 'donor_profiles',
+                 'private_contacts', 'user_consents', 'audit_logs',
+                 'contact_requests', 'direct_messages', 'reports'
+               )`
+          ),
+          client.query<{ cnt: number }>(
+            `SELECT COUNT(*)::int AS cnt
+             FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND (
+                 (table_name = 'users' AND column_name IN ('phone_hint', 'blood_group', 'district', 'area', 'preferred_language', 'family_circle_json'))
+                 OR (table_name = 'donor_profiles' AND column_name IN ('avatar_url', 'age', 'gender', 'weight_kg', 'upazila', 'masked_phone_hint', 'has_whatsapp', 'has_facebook', 'bio', 'last_availability_confirmed_at'))
+                 OR (table_name = 'private_contacts' AND column_name IN ('whatsapp_number', 'facebook_profile_url', 'exact_street_address', 'contact_visibility'))
+               )`
+          ),
+        ]);
+        const needsTables = Number(tableRes.rows[0]?.cnt) < 10;
+        const needsCols = Number(colRes.rows[0]?.cnt) < 20;
+        if (needsTables) {
           await client.exec(CORE_BOOTSTRAP_SQL);
+        }
+        if (needsTables || needsCols) {
+          for (const alterStmt of SCHEMA_EVOLUTION_ALTERS) {
+            await client.query(alterStmt);
+          }
         }
 
         singletonEmbeddedClient = client;

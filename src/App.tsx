@@ -93,10 +93,6 @@ import {
   Coordinates,
 } from './utils/geolocation';
 import { useBrandConfig } from './config/brandConfig';
-import {
-  syncBloodRequestToMainDb,
-  syncDonorProfileToMainDb,
-} from './utils/secureMainDbClient';
 import type { CareSuiteTab } from './components/ecosystem/EmergencyCareSuiteModal';
 
 // Lazy-loaded secondary views & modals for instant first-paint & zero mobile bundle lag
@@ -398,7 +394,7 @@ export default function App() {
     try {
       const raw = localStorage.getItem('bloodsearch_current_user');
       const parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && isFakePersonName(parsed.name)) {
+      if (parsed && isSeedDonorId(parsed.id)) {
         localStorage.removeItem('bloodsearch_current_user');
         return null;
       }
@@ -444,7 +440,7 @@ export default function App() {
           return;
         }
         if (
-          isFakePersonName(parsed.name) ||
+          isSeedDonorId(parsed.id) ||
           parsed.facebookUrl === 'https://facebook.com/bloodsearch.bd'
         ) {
           localStorage.removeItem('bloodsearch_current_user');
@@ -464,7 +460,7 @@ export default function App() {
               ...(existing || {
                 rating: 5.0,
                 reviewsCount: 0,
-                isCloudRecord: true,
+                isCloudRecord: !String(parsed.id || '').startsWith('local_donor_'),
               }),
               id: parsed.id,
               name: parsed.name,
@@ -629,66 +625,94 @@ export default function App() {
               syncedProfile.role === 'ADMIN' || isBootstrappedAdminUser(u);
             markRuntimeVerifiedAdminUid(isSyncedAdmin ? u.uid : null);
             if (isSyncedAdmin) syncedProfile.role = 'ADMIN';
-            const nextSerialized = JSON.stringify(syncedProfile);
-            if (localStorage.getItem('bloodsearch_current_user') !== nextSerialized) {
+            const existingRaw = localStorage.getItem('bloodsearch_current_user');
+            const existingLocal = existingRaw ? JSON.parse(existingRaw) : null;
+            const localIsCompleteSameUser = Boolean(
+              existingLocal &&
+                (existingLocal.id === syncedProfile.id ||
+                  String(existingLocal.id || '').startsWith('local_donor_')) &&
+                existingLocal.phone &&
+                existingLocal.phone !== '01700000000' &&
+                existingLocal.phone !== '01711000000' &&
+                existingLocal.bloodGroup
+            );
+            const serverHasDonor = Boolean(
+              syncedProfile.phone &&
+                syncedProfile.phone !== '01700000000' &&
+                syncedProfile.phone !== '01711000000' &&
+                syncedProfile.bloodGroup
+            );
+            const mergedProfile =
+              !serverHasDonor && localIsCompleteSameUser
+                ? {
+                    ...existingLocal,
+                    id: syncedProfile.id,
+                    email: syncedProfile.email || existingLocal.email,
+                    role: syncedProfile.role || existingLocal.role || 'USER',
+                    verifiedStatus: true,
+                  }
+                : syncedProfile;
+
+            const nextSerialized = JSON.stringify(mergedProfile);
+            if (existingRaw !== nextSerialized) {
               localStorage.setItem('bloodsearch_current_user', nextSerialized);
               window.dispatchEvent(new Event('bloodsearch_user_changed'));
             }
 
             const hasValidDonorCard =
-              Boolean(syncedProfile.phone) &&
-              syncedProfile.phone !== '01700000000' &&
-              syncedProfile.phone !== '01711000000' &&
-              Boolean(syncedProfile.bloodGroup);
+              Boolean(mergedProfile.phone) &&
+              mergedProfile.phone !== '01700000000' &&
+              mergedProfile.phone !== '01711000000' &&
+              Boolean(mergedProfile.bloodGroup);
 
             if (hasValidDonorCard) {
               setDonors((prev) => {
-                const existing = prev.find((d) => d.id === syncedProfile.id);
-                const effectiveShareDirect = syncedProfile.shareDirectContact !== false;
+                const existing = prev.find((d) => d.id === mergedProfile.id);
+                const effectiveShareDirect = mergedProfile.shareDirectContact !== false;
                 const autoDonorCard: Donor = {
                   ...(existing || {}),
-                  id: syncedProfile.id,
-                  name: syncedProfile.name,
-                  bloodGroup: syncedProfile.bloodGroup,
-                  division: syncedProfile.division || 'dhaka',
-                  district: syncedProfile.district || 'dhaka',
-                  upazila: syncedProfile.upazila || 'Dhaka',
+                  id: mergedProfile.id,
+                  name: mergedProfile.name,
+                  bloodGroup: mergedProfile.bloodGroup,
+                  division: mergedProfile.division || 'dhaka',
+                  district: mergedProfile.district || 'dhaka',
+                  upazila: mergedProfile.upazila || 'Dhaka',
                   phone: effectiveShareDirect
-                    ? syncedProfile.phone
-                    : maskPhoneNumber(syncedProfile.phone),
+                    ? mergedProfile.phone
+                    : maskPhoneNumber(mergedProfile.phone),
                   whatsappPhone: effectiveShareDirect
-                    ? syncedProfile.whatsappPhone || syncedProfile.phone
+                    ? mergedProfile.whatsappPhone || mergedProfile.phone
                     : undefined,
-                  facebookUrl: syncedProfile.facebookUrl,
-                  available: syncedProfile.availableToDonate !== false,
-                  availabilityStatus: syncedProfile.availabilityStatus || 'AVAILABLE',
-                  availabilityConfirmedAtMs: syncedProfile.availabilityConfirmedAtMs || Date.now(),
+                  facebookUrl: mergedProfile.facebookUrl,
+                  available: mergedProfile.availableToDonate !== false,
+                  availabilityStatus: mergedProfile.availabilityStatus || 'AVAILABLE',
+                  availabilityConfirmedAtMs: mergedProfile.availabilityConfirmedAtMs || Date.now(),
                   shareDirectContact: effectiveShareDirect,
                   contactVisibility:
-                    syncedProfile.contactVisibility ||
+                    mergedProfile.contactVisibility ||
                     (effectiveShareDirect ? 'PUBLIC_OPT_IN' : 'REQUEST_ONLY'),
-                  allowCall: syncedProfile.allowCall !== false,
-                  allowWhatsApp: syncedProfile.allowWhatsApp !== false,
-                  allowSms: syncedProfile.allowSms !== false,
-                  emergencyAlertsOptIn: syncedProfile.emergencyAlertsOptIn !== false,
-                  alertsPaused: syncedProfile.alertsPaused === true,
+                  allowCall: mergedProfile.allowCall !== false,
+                  allowWhatsApp: mergedProfile.allowWhatsApp !== false,
+                  allowSms: mergedProfile.allowSms !== false,
+                  emergencyAlertsOptIn: mergedProfile.emergencyAlertsOptIn !== false,
+                  alertsPaused: mergedProfile.alertsPaused === true,
                   isCloudRecord: true,
-                  lastDonatedDate: syncedProfile.lastDonationDate || '',
-                  totalDonations: syncedProfile.totalDonations || 0,
-                  verifiedBadge: syncedProfile.role === 'ADMIN' || Boolean(existing?.verifiedBadge),
+                  lastDonatedDate: mergedProfile.lastDonationDate || '',
+                  totalDonations: mergedProfile.totalDonations || 0,
+                  verifiedBadge: mergedProfile.role === 'ADMIN' || Boolean(existing?.verifiedBadge),
                   rating: existing?.rating ?? 5.0,
                   reviewsCount: existing?.reviewsCount ?? 0,
-                  age: Number(syncedProfile.age) || 0,
-                  gender: syncedProfile.gender || 'MALE',
-                  weightKg: Number(syncedProfile.weightKg) || 0,
+                  age: Number(mergedProfile.age) || 0,
+                  gender: mergedProfile.gender || 'MALE',
+                  weightKg: Number(mergedProfile.weightKg) || 0,
                   hospitalAffiliation:
-                    syncedProfile.role === 'ADMIN'
+                    mergedProfile.role === 'ADMIN'
                       ? 'অ্যাডমিন ও রক্ত সমন্বয়ক'
                       : 'স্বেচ্ছাসেবী রক্তদাতা',
-                  panelType: syncedProfile.role === 'ADMIN' ? 'ADMIN' : 'USER',
-                  avatar: syncedProfile.photoUrl || DEFAULT_AVATAR_DATA_URI,
+                  panelType: mergedProfile.role === 'ADMIN' ? 'ADMIN' : 'USER',
+                  avatar: mergedProfile.photoUrl || DEFAULT_AVATAR_DATA_URI,
                 };
-                const others = prev.filter((d) => d.id !== syncedProfile.id);
+                const others = prev.filter((d) => d.id !== mergedProfile.id);
                 return [autoDonorCard, ...others];
               });
             }
@@ -696,17 +720,14 @@ export default function App() {
 
           unsubProfile = subscribeMyUserProfile(u.uid, (liveProfile) => {
             if (!liveProfile) {
-              if (!auth.currentUser) {
-                localStorage.removeItem('bloodsearch_current_user');
-                setCurrentSavedUser(null);
-                setDonors((prev) => prev.filter((d) => d.id !== u.uid));
-              }
+              // Do not auto-delete cached user data on transient fetch failures; explicit signOut/delete clears it
               return;
             }
-            if (
-              isFakePersonName(liveProfile.name) ||
-              liveProfile.facebookUrl === 'https://facebook.com/bloodsearch.bd'
-            ) {
+            if (liveProfile.facebookUrl === 'https://facebook.com/bloodsearch.bd') {
+              return;
+            }
+            // Do not clobber unsynced local profile edits with stale server data
+            if (localStorage.getItem('bloodsearch_pending_profile_draft')) {
               return;
             }
             // Authoritative role already comes from server `/api/v1/users/me` inside `liveProfile.role`;
@@ -715,8 +736,29 @@ export default function App() {
               liveProfile.role === 'ADMIN' || isBootstrappedAdminUser(u);
             markRuntimeVerifiedAdminUid(isAdmin ? u.uid : null);
             if (isAdmin) liveProfile.role = 'ADMIN';
+
+            const currentRaw = localStorage.getItem('bloodsearch_current_user');
+            const currentParsed = currentRaw ? JSON.parse(currentRaw) : null;
+            const liveHasDonor = Boolean(
+              liveProfile.phone &&
+                liveProfile.phone !== '01700000000' &&
+                liveProfile.phone !== '01711000000' &&
+                liveProfile.bloodGroup
+            );
+            const currentHasDonor = Boolean(
+              currentParsed &&
+                currentParsed.id === liveProfile.id &&
+                currentParsed.phone &&
+                currentParsed.phone !== '01700000000' &&
+                currentParsed.phone !== '01711000000' &&
+                currentParsed.bloodGroup
+            );
+            if (!liveHasDonor && currentHasDonor) {
+              return;
+            }
+
             const nextSerialized = JSON.stringify(liveProfile);
-            if (localStorage.getItem('bloodsearch_current_user') !== nextSerialized) {
+            if (currentRaw !== nextSerialized) {
               localStorage.setItem('bloodsearch_current_user', nextSerialized);
               window.dispatchEvent(new Event('bloodsearch_user_changed'));
             }
@@ -774,8 +816,10 @@ export default function App() {
           try {
             const savedRaw = localStorage.getItem('bloodsearch_current_user');
             const savedParsed = savedRaw ? JSON.parse(savedRaw) : null;
-            if (!savedParsed || isFakePersonName(savedParsed.name)) {
+            if (!savedParsed || isSeedDonorId(savedParsed.id)) {
               setCurrentSavedUser(null);
+            } else {
+              setCurrentSavedUser(savedParsed);
             }
           } catch {
             setCurrentSavedUser(null);
@@ -792,12 +836,41 @@ export default function App() {
     let unsubAnnouncements: (() => void) | null = null;
     try {
       unsubDonors = subscribePublicDonors((cloudDonors) => {
-        cloudDonorIdsRef.current = new Set(cloudDonors.map((d) => d.id));
-        setDonors(cloudDonors);
+        const prevCloudIds = cloudDonorIdsRef.current;
+        const nextCloudIds = new Set(cloudDonors.map((d) => d.id));
+        cloudDonorIdsRef.current = nextCloudIds;
+
+        setDonors((prev) => {
+          const preservedLocal = prev.filter(
+            (d) =>
+              !isSeedDonorId(d.id) &&
+              !nextCloudIds.has(d.id) &&
+              (!d.isCloudRecord || !prevCloudIds.has(d.id))
+          );
+          return evictSeedsProgressively([...cloudDonors, ...preservedLocal], INITIAL_DONORS);
+        });
       });
       unsubRequests = subscribePublicRequests((cloudReqs) => {
-        cloudRequestIdsRef.current = new Set(cloudReqs.map((r) => r.id));
-        setRequests(cloudReqs);
+        const prevCloudIds = cloudRequestIdsRef.current;
+        const nextCloudIds = new Set(cloudReqs.map((r) => r.id));
+        cloudRequestIdsRef.current = nextCloudIds;
+
+        const reqSig = (r: BloodRequest) =>
+          `${String(r.patientName || '').trim().toLowerCase()}|${String(r.hospitalName || '').trim().toLowerCase()}|${String(r.bloodGroup || '')}`;
+        const activeCloudSigs = new Set(
+          cloudReqs.filter((r) => r.status === 'ACTIVE').map(reqSig)
+        );
+
+        setRequests((prev) => {
+          const preservedLocal = prev.filter(
+            (r) =>
+              !isSeedRequestId(r.id) &&
+              !nextCloudIds.has(r.id) &&
+              !(r.status === 'ACTIVE' && activeCloudSigs.has(reqSig(r))) &&
+              (r.id.startsWith('sos_') || !prevCloudIds.has(r.id))
+          );
+          return evictSeedsProgressively([...cloudReqs, ...preservedLocal], INITIAL_REQUESTS);
+        });
       });
       unsubAnnouncements = subscribeActiveAnnouncements(setActiveAnnouncements);
     } catch {}
@@ -1009,7 +1082,7 @@ export default function App() {
     setIsPhoneModalOpen(true);
   }, []);
 
-  // SOS Creation Action (Evicts 1 fake request automatically & avoids double-write if already dispatched)
+  // SOS Creation Action (Evicts 1 fake request automatically & replaces temporary ID with server UUID)
   const handleSubmitSOS = useCallback(
     (newRequest: BloodRequest, opts?: { alreadySyncedToCloud?: boolean }) => {
       setRequests((prev) => {
@@ -1019,9 +1092,19 @@ export default function App() {
         ];
         return evictSeedsProgressively(realReqs, INITIAL_REQUESTS);
       });
-      syncBloodRequestToMainDb(newRequest).catch(() => false);
-      if (!opts?.alreadySyncedToCloud) {
-        createBloodRequestInFirestore(newRequest).catch(() => {});
+      if (opts?.alreadySyncedToCloud && newRequest.id && !newRequest.id.startsWith('sos_')) {
+        cloudRequestIdsRef.current.add(newRequest.id);
+      } else if (!opts?.alreadySyncedToCloud) {
+        createBloodRequestInFirestore(newRequest)
+          .then((createdId) => {
+            if (createdId && createdId !== newRequest.id) {
+              cloudRequestIdsRef.current.add(createdId);
+              setRequests((prev) =>
+                prev.map((r) => (r.id === newRequest.id ? { ...r, id: createdId } : r))
+              );
+            }
+          })
+          .catch(() => {});
       }
       handleSelectTab('requests');
     },

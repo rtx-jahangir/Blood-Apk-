@@ -28,6 +28,7 @@ import {
   getStoredDevOtpSandboxSession,
   parseFirebaseAuthError,
   compressAvatarIfNeeded,
+  setProfileRegistrationInProgress,
   DEFAULT_AVATAR_DATA_URI,
   User,
 } from '../services/bloodSearchService';
@@ -331,10 +332,18 @@ export const RegisterDonorModal: React.FC<RegisterDonorModalProps> = ({
     setIsCompressingPhoto(true);
     const reader = new FileReader();
     reader.onloadend = async () => {
-      if (typeof reader.result === 'string') {
-        const compressed = await compressAvatarIfNeeded(reader.result);
-        setPhotoUrl(compressed);
+      try {
+        if (typeof reader.result === 'string') {
+          const compressed = await compressAvatarIfNeeded(reader.result);
+          setPhotoUrl(compressed);
+        }
+      } catch {
+        setPhotoUrl(DEFAULT_AVATAR_DATA_URI);
+      } finally {
+        setIsCompressingPhoto(false);
       }
+    };
+    reader.onerror = () => {
       setIsCompressingPhoto(false);
     };
     reader.readAsDataURL(file);
@@ -528,6 +537,7 @@ export const RegisterDonorModal: React.FC<RegisterDonorModalProps> = ({
     }
 
     setIsSubmitting(true);
+    setProfileRegistrationInProgress(true);
     try {
       let activeUser = auth.currentUser;
       if (pendingAuthPromise) {
@@ -757,6 +767,7 @@ export const RegisterDonorModal: React.FC<RegisterDonorModalProps> = ({
             : 'An error occurred while saving profile.')
       );
     } finally {
+      setProfileRegistrationInProgress(false);
       setIsSubmitting(false);
     }
   };

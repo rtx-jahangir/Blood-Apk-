@@ -81,9 +81,21 @@ function isHttpsRequest(req: Request): boolean {
   if (req.secure) return true;
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0]?.trim().toLowerCase();
   if (proto === 'https') return true;
+  const origin = String(req.headers.origin || '').toLowerCase();
+  const referer = String(req.headers.referer || '').toLowerCase();
+  if (origin.startsWith('https://') || referer.startsWith('https://')) {
+    return true;
+  }
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
   if (host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
-    return process.env.NODE_ENV === 'production';
+    if (
+      host.endsWith('.run.app') ||
+      host.endsWith('.vercel.app') ||
+      host.endsWith('.googleusercontent.com') ||
+      process.env.NODE_ENV === 'production'
+    ) {
+      return true;
+    }
   }
   return false;
 }

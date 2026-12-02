@@ -591,8 +591,6 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
       }
       localStorage.setItem('bloodsearch_current_user', JSON.stringify(updatedAccount));
       setCurrentUser(updatedAccount);
-      setIsQuickEditOpen(false);
-      setQuickEditError(null);
 
       window.dispatchEvent(new Event('bloodsearch_user_changed'));
       window.dispatchEvent(
@@ -601,31 +599,49 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
         })
       );
 
-      // 2. Cloud sync to Neon PostgreSQL backend
-      try {
-        const dummyUser = activeUser || ({ uid: resolvedUid, email: updatedAccount.email } as any);
-        await registerSmartAccountInFirestore({
-          firebaseUser: dummyUser,
-          account: updatedAccount,
-          donor: updatedDonor,
-        });
-        setCurrentUser({ ...updatedAccount });
-        localStorage.removeItem('bloodsearch_pending_profile_draft');
-        showToast(
-          lang === 'bn'
-            ? '✓ আপনার প্রোফাইল ও রক্তদাতার তথ্য সফলভাবে ডাটাবেসে সেভ হয়েছে!'
-            : '✓ Your profile and donor record have been saved to the database!'
-        );
-      } catch (cloudErr: any) {
-        console.warn('Background cloud profile sync notice:', cloudErr);
+      // 2. Cloud sync to Neon PostgreSQL backend when signed in
+      if (activeUser || activeDevOtp) {
+        try {
+          const dummyUser = activeUser || ({ uid: resolvedUid, email: updatedAccount.email } as any);
+          await registerSmartAccountInFirestore({
+            firebaseUser: dummyUser,
+            account: updatedAccount,
+            donor: updatedDonor,
+          });
+          setCurrentUser({ ...updatedAccount });
+          localStorage.removeItem('bloodsearch_pending_profile_draft');
+          setIsQuickEditOpen(false);
+          setQuickEditError(null);
+          showToast(
+            lang === 'bn'
+              ? '✓ আপনার প্রোফাইল ও রক্তদাতার তথ্য সফলভাবে ডাটাবেসে সেভ হয়েছে!'
+              : '✓ Your profile and donor record have been saved to the database!'
+          );
+        } catch (cloudErr: any) {
+          console.error('Quick profile cloud sync error:', cloudErr);
+          localStorage.setItem(
+            'bloodsearch_pending_profile_draft',
+            JSON.stringify(updatedAccount)
+          );
+          setQuickEditError(
+            cloudErr?.message ||
+              (lang === 'bn'
+                ? 'ডাটাবেসে সেভ করা যায়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।'
+                : 'Could not save to the database. Please verify your details and try again.')
+          );
+          return;
+        }
+      } else {
         localStorage.setItem(
           'bloodsearch_pending_profile_draft',
           JSON.stringify(updatedAccount)
         );
+        setIsQuickEditOpen(false);
+        setQuickEditError(null);
         showToast(
           lang === 'bn'
-            ? '✓ তথ্য প্রোফাইলে সেভ হয়েছে (ক্লাউড অটো-সিঙ্ক সক্রিয়)'
-            : '✓ Profile updated locally (auto-syncing to cloud)'
+            ? '✓ প্রোফাইল তথ্য সংরক্ষিত হয়েছে (লগইন করলে ক্লাউডে অটো-সিঙ্ক হবে)'
+            : '✓ Profile saved locally (will auto-sync when you sign in)'
         );
       }
     } catch (err: any) {

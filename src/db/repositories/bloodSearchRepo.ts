@@ -224,7 +224,7 @@ export function validateSafeImageDataUrl(raw: unknown, maxBytes = 350_000): stri
   if (s.startsWith('https://')) {
     try {
       const u = new URL(s);
-      if (u.protocol === 'https:' && !u.username && !u.password && s.length <= 1024) {
+      if (u.protocol === 'https:' && !u.username && !u.password && s.length <= 2048) {
         return s;
       }
     } catch {
@@ -436,6 +436,19 @@ export async function upsertUserAndDonorProfileTx(
     validatedAge = parsedAge;
   }
 
+  let validatedWeightKg: number | null = null;
+  if (input.weightKg !== undefined && input.weightKg !== null && String(input.weightKg) !== '') {
+    const parsedWeight = Math.round(Number(input.weightKg));
+    if (!Number.isFinite(parsedWeight) || parsedWeight < 40 || parsedWeight > 180) {
+      throw new DomainSecurityError(
+        400,
+        'INVALID_DONOR_WEIGHT',
+        'Donor weight must be between 40 and 180 kg.'
+      );
+    }
+    validatedWeightKg = parsedWeight;
+  }
+
   let validatedGender: string | null = null;
   if (input.gender) {
     const g = String(input.gender).trim().toUpperCase();
@@ -539,6 +552,12 @@ export async function upsertUserAndDonorProfileTx(
   return db.transaction(async (tx) => {
     const now = new Date();
 
+    const userArea = area.slice(0, 160);
+    const safeTotalDonations =
+      input.totalDonations !== undefined && Number.isFinite(Number(input.totalDonations))
+        ? Math.max(0, Math.floor(Number(input.totalDonations)))
+        : 0;
+
     await tx
       .insert(users)
       .values({
@@ -549,7 +568,7 @@ export async function upsertUserAndDonorProfileTx(
         photoUrl: safeAvatar || undefined,
         bloodGroup,
         district,
-        area,
+        area: userArea,
         phoneHint: maskBangladeshPhone(phoneE164),
         updatedAt: now,
       })
@@ -560,7 +579,7 @@ export async function upsertUserAndDonorProfileTx(
           ...(safeAvatar ? { photoUrl: safeAvatar } : {}),
           bloodGroup,
           district,
-          area,
+          area: userArea,
           phoneHint: maskBangladeshPhone(phoneE164),
           email: actor.uid === input.targetUid && actor.email ? actor.email : sql`${users.email}`,
           emailVerified: actor.uid === input.targetUid ? actor.emailVerified : sql`${users.emailVerified}`,
@@ -578,7 +597,7 @@ export async function upsertUserAndDonorProfileTx(
         bloodGroup,
         age: validatedAge,
         gender: validatedGender,
-        weightKg: input.weightKg ?? null,
+        weightKg: validatedWeightKg,
         district,
         upazila: input.upazila ? assertCleanText(input.upazila, 'upazila', 100, 1) : null,
         area,
@@ -588,7 +607,7 @@ export async function upsertUserAndDonorProfileTx(
         isAvailable: availStatus === 'AVAILABLE',
         lastDonationDate: parsedLastDon,
         nextEligibleDate: parsedNextEligible,
-        totalDonations: Math.max(0, Number(input.totalDonations || 0)),
+        totalDonations: safeTotalDonations,
         medicalDeclarationAccepted: true,
         shareDirectContact: shareDirect,
         contactPreference: contactPref,
@@ -607,7 +626,7 @@ export async function upsertUserAndDonorProfileTx(
           bloodGroup,
           age: validatedAge,
           gender: validatedGender,
-          weightKg: input.weightKg ?? null,
+          weightKg: validatedWeightKg,
           district,
           upazila: input.upazila ? assertCleanText(input.upazila, 'upazila', 100, 1) : null,
           area,
@@ -616,7 +635,7 @@ export async function upsertUserAndDonorProfileTx(
           availabilityStatus: availStatus,
           isAvailable: availStatus === 'AVAILABLE',
           ...(parsedLastDon ? { lastDonationDate: parsedLastDon, nextEligibleDate: parsedNextEligible } : {}),
-          ...(input.totalDonations !== undefined ? { totalDonations: Math.max(0, Number(input.totalDonations || 0)) } : {}),
+          ...(input.totalDonations !== undefined ? { totalDonations: safeTotalDonations } : {}),
           medicalDeclarationAccepted: true,
           shareDirectContact: shareDirect,
           contactPreference: contactPref,
