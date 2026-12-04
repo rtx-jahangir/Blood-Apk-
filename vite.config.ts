@@ -270,7 +270,7 @@ export default defineConfig(() => {
         'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
-        'Permissions-Policy': 'camera=(), usb=(), payment=(), serial=(), bluetooth=(), midi=(), geolocation=(self), microphone=(self)',
+        'Permissions-Policy': 'camera=(), usb=(), payment=(), serial=(), midi=(), geolocation=(self), microphone=(self)',
       },
       // HMR is disabled in AI Studio container.
       hmr: false,

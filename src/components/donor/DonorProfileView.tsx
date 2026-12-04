@@ -942,21 +942,25 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-xl mx-auto pb-8 text-left">
-      {/* Profile Card Header — Distinct Royal Indigo + Gold for Admin vs Emerald Jewel for User Donor */}
+      {/* Profile Card Header — Soft Pastel Emerald for Donor / Soft Sky-Indigo for Admin */}
       <div
         className={`${
           displayRole === 'ADMIN'
-            ? 'section-jewel-indigo ring-1 ring-amber-400/40'
-            : 'section-jewel-emerald'
-        } text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 transition-all text-center relative`}
+            ? 'section-jewel-indigo ring-1 ring-sky-200 dark:ring-amber-400/30'
+            : 'section-jewel-emerald border border-emerald-200/80 dark:border-emerald-900/60'
+        } rounded-2xl sm:rounded-3xl p-4 sm:p-6 transition-all text-center relative shadow-xs`}
       >
         <div className="flex items-center justify-between pb-3">
           <span
             className={`text-xs font-extrabold inline-flex items-center gap-1.5 ${
-              displayRole === 'ADMIN' ? 'text-amber-300' : 'text-emerald-100'
+              displayRole === 'ADMIN'
+                ? 'text-indigo-800 dark:text-amber-300'
+                : 'text-emerald-800 dark:text-emerald-200'
             }`}
           >
-            {displayRole === 'ADMIN' && <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />}
+            {displayRole === 'ADMIN' && (
+              <ShieldCheck className="w-4 h-4 text-indigo-700 dark:text-amber-300 shrink-0" />
+            )}
             <span>
               {isLoggedIn
                 ? displayRole === 'ADMIN'
@@ -974,17 +978,17 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setIsPrivacyOpen(true)}
-              className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/14 hover:bg-white/24 border border-white/25 text-white text-xs font-semibold cursor-pointer transition-colors"
+              className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white text-xs font-semibold cursor-pointer transition-colors"
               title="Google Play Safety"
             >
-              <Lock className="w-3.5 h-3.5 text-amber-200" />
+              <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-amber-200" />
               <span>{lang === 'bn' ? 'পলিসি' : 'Privacy'}</span>
             </button>
             <button
               onClick={() => setIsQrOpen(true)}
-              className="min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/14 hover:bg-white/24 border border-white/25 text-white text-xs font-semibold cursor-pointer transition-colors"
+              className="min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white text-xs font-semibold cursor-pointer transition-colors"
             >
-              <QrCode className="w-3.5 h-3.5 text-amber-200" />
+              <QrCode className="w-3.5 h-3.5 text-emerald-700 dark:text-amber-200" />
               <span>QR Pass</span>
             </button>
           </div>
@@ -999,14 +1003,16 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
             }}
             referrerPolicy="no-referrer"
             alt={displayName}
-            className={`w-full h-full object-cover rounded-3xl ring-4 shadow-xl ${
-              displayRole === 'ADMIN' ? 'ring-amber-400/70' : 'ring-white/30'
+            className={`w-full h-full object-cover rounded-3xl ring-4 shadow-md ${
+              displayRole === 'ADMIN'
+                ? 'ring-indigo-300 dark:ring-amber-400/70'
+                : 'ring-white dark:ring-white/25'
             }`}
           />
           {isLoggedIn && (
             <span
               className={`absolute -bottom-1 -right-1 w-7 h-7 rounded-full text-white flex items-center justify-center text-xs font-bold ring-2 ring-white shadow ${
-                displayRole === 'ADMIN' ? 'bg-amber-500 text-slate-950' : 'bg-emerald-500'
+                displayRole === 'ADMIN' ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600'
               }`}
             >
               ✓
@@ -1014,14 +1020,14 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
           )}
         </div>
 
-        <h2 className="text-lg sm:text-xl font-black text-white">
+        <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
           {displayName}
         </h2>
-        <div className="text-xs text-white/90 mt-0.5 font-mono truncate px-2">
+        <div className="text-xs text-slate-700 dark:text-slate-200 mt-0.5 font-mono truncate px-2">
           {displayEmail} · {displayPhone}
         </div>
-        <div className="mt-1 inline-flex items-center justify-center gap-1 text-xs font-semibold text-white/95">
-          <MapPin className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+        <div className="mt-1 inline-flex items-center justify-center gap-1 text-xs font-semibold text-slate-800 dark:text-slate-100">
+          <MapPin className="w-3.5 h-3.5 text-rose-600 dark:text-amber-300 shrink-0" />
           <span>
             {displayFullAddress
               ? displayFullAddress
@@ -1032,7 +1038,9 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
         </div>
         <div
           className={`text-[11px] font-bold font-mono mt-0.5 ${
-            displayRole === 'ADMIN' ? 'text-amber-300' : 'text-emerald-200'
+            displayRole === 'ADMIN'
+              ? 'text-indigo-700 dark:text-amber-300'
+              : 'text-emerald-800 dark:text-emerald-200'
           }`}
         >
           {lang === 'bn' ? 'স্মার্ট কার্ড নং:' : 'Card ID:'} {displayId}
@@ -1067,7 +1075,7 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
         )}
 
         {statusToast && (
-          <div className="mt-2.5 p-2.5 rounded-xl bg-black/25 border border-white/25 text-xs font-bold text-white">
+          <div className="mt-2.5 p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-emerald-300 dark:border-white/25 text-xs font-bold text-slate-900 dark:text-white">
             {statusToast}
           </div>
         )}
@@ -1078,7 +1086,7 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-white text-slate-900 hover:bg-amber-400 text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="min-h-[44px] px-4 py-2 rounded-xl btn-surface text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>{lang === 'bn' ? 'লগইন / সাইন ইন' : 'Sign In Now'}</span>

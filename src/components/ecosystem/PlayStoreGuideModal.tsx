@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   X,
   Share2,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface PlayStoreGuideModalProps {
@@ -83,17 +84,25 @@ export const PlayStoreGuideModal: React.FC<PlayStoreGuideModalProps> = ({
         className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden text-left"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Clean Header */}
-        <div className="section-jewel-sapphire px-5 py-4 text-white flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-sm">
+        {/* Clean Soft Header */}
+        <div className="section-jewel-sapphire px-5 py-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+              className="w-9 h-9 rounded-xl bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 text-slate-800 dark:text-white border border-sky-200 dark:border-sky-800/60 flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="w-10 h-10 rounded-2xl bg-white p-1 flex items-center justify-center shrink-0 shadow-xs border border-sky-100">
               <BrandLogo size="sm" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-black tracking-tight text-white truncate">
+              <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-white truncate">
                 {lang === 'bn' ? 'BloodSearch অ্যাপ ইনস্টল করুন' : 'Install BloodSearch App'}
               </h2>
-              <p className="text-xs text-sky-100/90 truncate">
+              <p className="text-xs text-slate-600 dark:text-sky-200/90 truncate">
                 {lang === 'bn'
                   ? 'ফোনের হোম স্ক্রিনে ১-ট্যাপ দ্রুত ব্যবহারের জন্য'
                   : 'Add to your phone home screen for fast 1-tap access'}
@@ -105,7 +114,7 @@ export const PlayStoreGuideModal: React.FC<PlayStoreGuideModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-xl bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-white border border-sky-200 dark:border-sky-800/60 flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
 import { BloodGroup, Language } from '../../types';
 import { BrandLogo } from '../BrandLogo';
-import { 
-  ArrowRight, 
-  MapPin, 
-  Clock, 
-  CheckCircle2, 
-  ShieldCheck, 
-  Heart, 
-  Bell, 
+import {
+  ArrowLeft,
+  ArrowRight,
+  MapPin,
+  Clock,
+  CheckCircle2,
+  ShieldCheck,
+  Heart,
+  Bell,
   ExternalLink,
   ChevronRight,
   Flame,
-  X
+  X,
 } from 'lucide-react';
 
 interface BloodHelpOnboardingViewProps {
@@ -128,7 +129,7 @@ export const BloodHelpOnboardingView: React.FC<BloodHelpOnboardingViewProps> = (
               onSelectGroup(selectedGroup);
               setCurrentStep('URGENT_FEED');
             }}
-            className="w-full py-3.5 bg-slate-950 dark:bg-white text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-slate-100 font-bold text-sm rounded-2xl shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+            className="w-full py-3.5 btn-crimson font-bold text-sm rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2"
           >
             <span>Continue →</span>
           </button>
@@ -245,71 +246,89 @@ export const BloodHelpOnboardingView: React.FC<BloodHelpOnboardingViewProps> = (
             </div>
           </div>
 
-          {/* Bottom 3-Metric Counter Strip matching Page 2 Screen 2 */}
-          <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-black text-white text-center shadow-lg">
-            <div className="border-r border-slate-800">
-              <span className="text-lg font-black font-mono block">4</span>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold">Donations</span>
+          {/* Bottom 3-Metric Counter Strip — Softened Clinical Wash */}
+          <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl surface-card text-center">
+            <div className="border-r border-slate-200 dark:border-slate-700">
+              <span className="text-lg font-black font-mono block text-slate-900 dark:text-white">4</span>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Donations</span>
             </div>
-            <div className="border-r border-slate-800">
-              <span className="text-lg font-black font-mono block text-rose-500">3</span>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold">Lives</span>
+            <div className="border-r border-slate-200 dark:border-slate-700">
+              <span className="text-lg font-black font-mono block text-rose-600 dark:text-rose-400">3</span>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Lives</span>
             </div>
             <div>
-              <span className="text-lg font-black font-mono block text-emerald-400">{selectedGroup}</span>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold">Your Type</span>
+              <span className="text-lg font-black font-mono block text-emerald-600 dark:text-emerald-400">{selectedGroup}</span>
+              <span className="text-[10px] text-slate-500 uppercase font-semibold">Your Type</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Screen 3: Emergency Detail Modal matching Page 2 Screen 3 */}
+      {/* Screen 3: Emergency Detail Modal */}
       {detailModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
-          <div className="w-full max-w-sm rounded-[36px] bg-[#0c101a] text-white p-6 shadow-2xl border border-slate-800 space-y-4 text-left relative animate-in zoom-in-95">
-            <button
-              onClick={() => setDetailModalOpen(false)}
-              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-900 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55 backdrop-blur-sm overflow-y-auto"
+          onClick={() => setDetailModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-[28px] bg-white dark:bg-[#131b2b] text-slate-900 dark:text-white p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4 text-left relative animate-in zoom-in-95"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setDetailModalOpen(false)}
+                className="min-h-[34px] px-2.5 py-1 rounded-xl btn-surface text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailModalOpen(false)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-lg btn-surface flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-            <span className="text-[10px] font-extrabold uppercase tracking-widest text-red-500 block">
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-600 dark:text-rose-400 block">
               ● EMERGENCY REQUEST
             </span>
 
-            {/* Giant Crimson Red Card with B+ */}
-            <div className="rounded-2xl p-5 bg-gradient-to-br from-red-600 to-rose-700 text-white shadow-xl shadow-red-600/30 flex items-center justify-between">
+            {/* Softened Rose Card with B+ */}
+            <div className="rounded-2xl p-5 section-jewel-ruby border border-rose-200 dark:border-rose-900/60 flex items-center justify-between">
               <div>
-                <span className="text-4xl font-black block">{selectedGroup}</span>
-                <span className="text-xs font-semibold text-rose-100 mt-1 block">
+                <span className="text-4xl font-black block text-rose-700 dark:text-white">{selectedGroup}</span>
+                <span className="text-xs font-semibold text-rose-700/80 dark:text-rose-200 mt-1 block">
                   Critical Cross-Match
                 </span>
               </div>
               <div className="text-right">
-                <span className="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-bold uppercase">
+                <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-bold uppercase">
                   Critical
                 </span>
-                <span className="text-xs font-mono block mt-2 text-rose-200">
+                <span className="text-xs font-mono block mt-2 text-slate-700 dark:text-rose-200">
                   4 min ETA
                 </span>
               </div>
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-white">St. Mary's Hospital</h3>
-              <p className="text-xs text-slate-400">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">St. Mary's Hospital</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 2 units needed · 1.2 km away · Posted 3 minutes ago
               </p>
             </div>
 
             {/* Simulated Map Snippet */}
-            <div className="rounded-2xl p-3 bg-slate-900 border border-slate-800 flex items-center justify-between">
+            <div className="rounded-2xl p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-rose-500" />
-                <span className="text-xs font-mono font-bold text-slate-300">1.2 KM AWAY</span>
+                <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">1.2 KM AWAY</span>
               </div>
-              <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider">
+              <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
                 TAP TO OPEN MAPS
               </span>
             </div>

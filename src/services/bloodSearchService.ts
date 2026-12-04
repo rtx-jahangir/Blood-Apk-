@@ -74,9 +74,26 @@ export interface BloodSearchAuthClient {
   authStateReady: () => Promise<void>;
 }
 
-export const GOOGLE_OAUTH_CLIENT_ID = String(
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_GOOGLE_CLIENT_ID || ''
-).trim();
+function sanitizePublicGoogleClientId(raw: string | undefined): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  const upper = trimmed.toUpperCase();
+  if (
+    upper.startsWith('YOUR_') ||
+    upper.includes('YOUR_GOOGLE_OAUTH') ||
+    upper.startsWith('REPLACE_') ||
+    upper.startsWith('CHANGE_ME') ||
+    upper.includes('PLACEHOLDER') ||
+    trimmed.startsWith('<')
+  ) {
+    return '';
+  }
+  return trimmed;
+}
+
+export const GOOGLE_OAUTH_CLIENT_ID = sanitizePublicGoogleClientId(
+  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_GOOGLE_CLIENT_ID
+);
 
 export const IS_APP_CHECK_CONFIGURED = true;
 
@@ -94,6 +111,7 @@ export const DEFAULT_AVATAR_DATA_URI =
 const NATIVE_SESSION_STORAGE_KEY = 'bloodsearch_native_opaque_session_v1';
 let inMemoryCsrfToken = '';
 let inMemorySessionToken = '';
+let inFlightCsrfRefresh: Promise<string> | null = null;
 let profileRegistrationInProgressCount = 0;
 
 export function setProfileRegistrationInProgress(inProgress: boolean): void {
@@ -123,6 +141,7 @@ function scrubLegacyBrowserTokenStorage(): void {
   try {
     localStorage.removeItem('bloodsearch_session_token');
     sessionStorage.removeItem('bloodsearch_session_token');
+    sessionStorage.removeItem(NATIVE_SESSION_STORAGE_KEY);
     localStorage.removeItem('bloodsearch_csrf_token');
     sessionStorage.removeItem('bloodsearch_csrf_token');
   } catch {
@@ -132,11 +151,10 @@ function scrubLegacyBrowserTokenStorage(): void {
 
 function loadNativeSessionTokenIfApplicable(): string {
   scrubLegacyBrowserTokenStorage();
+  if (!isNativeCapacitorApp()) return '';
   if (inMemorySessionToken) return inMemorySessionToken;
   if (typeof window === 'undefined') return '';
   try {
-    // Persist opaque session token in origin-scoped sessionStorage (both Native APK and web/iframe tabs)
-    // so page reloads inside cross-site iframes (which often block 3P cookies) never log the user out.
     const raw = sessionStorage.getItem(NATIVE_SESSION_STORAGE_KEY) || '';
     if (raw && raw.startsWith('bs_sess_')) {
       inMemorySessionToken = raw;
@@ -153,7 +171,7 @@ function persistSessionTokens(params: { csrfToken?: string; sessionToken?: strin
   if (params.csrfToken) {
     inMemoryCsrfToken = params.csrfToken;
   }
-  if (params.sessionToken) {
+  if (params.sessionToken && isNativeCapacitorApp()) {
     inMemorySessionToken = params.sessionToken;
     if (typeof window !== 'undefined') {
       try {
@@ -216,27 +234,37 @@ export async function apiFetch(
     headers.set('Authorization', `Bearer ${bearer}`);
   }
 
-  // Ensure CSRF token is present for mutations
+  // Ensure CSRF token is present for mutations (single-flight to avoid concurrent rotation race)
   if (isMutation) {
     recentGetCache.clear();
     if (!inMemoryCsrfToken && typeof fetch === 'function') {
       try {
-        const refreshHeaders: Record<string, string> = {};
-        if (bearer) {
-          refreshHeaders['Authorization'] = `Bearer ${bearer}`;
+        if (!inFlightCsrfRefresh) {
+          inFlightCsrfRefresh = (async () => {
+            try {
+              const refreshHeaders: Record<string, string> = {};
+              if (bearer) {
+                refreshHeaders['Authorization'] = `Bearer ${bearer}`;
+              }
+              const meRes = await fetch(resolveApiUrl('/api/v1/auth/me?refreshCsrf=1'), {
+                method: 'GET',
+                headers: refreshHeaders,
+                credentials: 'include',
+              });
+              if (meRes.ok) {
+                const meJson = await meRes.json().catch(() => null);
+                if (meJson?.csrfToken) {
+                  inMemoryCsrfToken = String(meJson.csrfToken);
+                  persistSessionTokens({ csrfToken: inMemoryCsrfToken });
+                }
+              }
+              return inMemoryCsrfToken;
+            } finally {
+              inFlightCsrfRefresh = null;
+            }
+          })();
         }
-        const meRes = await fetch(resolveApiUrl('/api/v1/auth/me?refreshCsrf=1'), {
-          method: 'GET',
-          headers: refreshHeaders,
-          credentials: 'include',
-        });
-        if (meRes.ok) {
-          const meJson = await meRes.json().catch(() => null);
-          if (meJson?.csrfToken) {
-            inMemoryCsrfToken = String(meJson.csrfToken);
-            persistSessionTokens({ csrfToken: inMemoryCsrfToken });
-          }
-        }
+        await inFlightCsrfRefresh;
       } catch {
         // Proceed with best effort
       }
@@ -2704,7 +2732,7 @@ export async function ensureUserAutoSyncedInFirestore(
         Boolean(rawDraft) ||
         (parsedDraft &&
           typeof parsedDraft.id === 'string' &&
-          (parsedDraft.id === activeUser.uid || parsedDraft.id.startsWith('local_donor_')));
+          parsedDraft.id.startsWith('local_donor_'));
 
       if (isEligibleDraft && parsedDraft) {
         const draftFb = normalizeFacebookProfileUrl(parsedDraft?.facebookUrl);
@@ -2892,7 +2920,7 @@ export async function registerSmartAccountInFirestore(params: {
           ? 'DND'
           : resolvedAvailable
             ? 'AVAILABLE'
-            : 'PAUSED',
+            : 'OFFLINE',
       shareDirectContact: resolvedShareDirect,
       contactPreference:
         resolvedStatus === 'DND'
@@ -4843,20 +4871,37 @@ export async function adminSetGlobalRealOnlyModeInFirestore(enable: boolean): Pr
   }
 }
 
+export type ReportCategory =
+  | 'FAKE_DONOR'
+  | 'FAKE_REQUEST'
+  | 'ILLEGAL_MONEY_DEMAND'
+  | 'HARASSMENT'
+  | 'OTHER';
+
+export type ReportTargetType = 'DONOR' | 'REQUEST' | 'USER' | 'GENERAL';
+
 export interface ScamReportItem {
   id: string;
   reporterUid: string;
   reporterName: string;
+  targetType: ReportTargetType;
+  relatedRequestId?: string | null;
+  suspectUid?: string | null;
   suspectPhone: string;
   suspectName: string;
+  category: ReportCategory;
   reason: string;
   status: 'OPEN' | 'BLOCKED' | 'DISMISSED';
   createdAtLabel: string;
 }
 
 export async function submitScamReportInFirestore(params: {
-  suspectPhone: string;
+  suspectPhone?: string;
   suspectName: string;
+  suspectUid?: string;
+  relatedRequestId?: string;
+  targetType?: ReportTargetType;
+  category?: ReportCategory;
   reason: string;
 }): Promise<{ syncedToCloud: boolean }> {
   const guard = checkActionCooldownGuard('SCAM_REPORT', 8000);
@@ -4865,18 +4910,27 @@ export async function submitScamReportInFirestore(params: {
   }
 
   const user = await ensureValidAuthSession();
-  if (!user) return { syncedToCloud: false };
+  if (!user) {
+    throw new Error('রিপোর্ট জমা দেওয়ার জন্য অনুগ্রহ করে সাইন ইন করুন।');
+  }
 
   const res = await apiFetch('/api/v1/reports', {
     method: 'POST',
     body: JSON.stringify({
-      accusedName: clampStr(params.suspectName, 1, 80, 'সন্দেহভাজন নম্বর'),
-      accusedPhone: clampStr(params.suspectPhone, 4, 24, 'Unknown'),
-      category: 'ILLEGAL_MONEY_DEMAND',
-      description: clampStr(params.reason, 5, 500, 'রক্ত দেওয়ার আগে টাকা দাবি করেছে'),
+      targetType: params.targetType || (params.relatedRequestId ? 'REQUEST' : 'DONOR'),
+      relatedRequestId: params.relatedRequestId || null,
+      accusedUid: params.suspectUid || null,
+      accusedName: clampStr(params.suspectName, 1, 100, 'Reported Profile'),
+      accusedPhone: params.suspectPhone ? clampStr(params.suspectPhone, 4, 24, 'Unknown') : null,
+      category: params.category || 'ILLEGAL_MONEY_DEMAND',
+      description: clampStr(params.reason, 5, 800, 'অসঙ্গত বা ভুয়া তথ্য রিপোর্ট করা হয়েছে'),
     }),
   });
-  return { syncedToCloud: res.ok };
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => null);
+    throw new Error(errJson?.message || 'রিপোর্ট সাবমিট করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+  }
+  return { syncedToCloud: true };
 }
 
 export function subscribeAdminScamReports(
@@ -4900,12 +4954,29 @@ export function subscribeAdminScamReports(
       const list: ScamReportItem[] = json.items.map((r: Record<string, unknown>) => {
         const ms = r.createdAt ? new Date(String(r.createdAt)).getTime() : Date.now();
         const st = String(r.status || 'OPEN');
+        const rawCat = String(r.category || 'ILLEGAL_MONEY_DEMAND').toUpperCase();
+        const category: ReportCategory =
+          rawCat === 'FAKE_DONOR' ||
+          rawCat === 'FAKE_REQUEST' ||
+          rawCat === 'ILLEGAL_MONEY_DEMAND' ||
+          rawCat === 'HARASSMENT'
+            ? (rawCat as ReportCategory)
+            : 'OTHER';
+        const rawTarget = String(r.targetType || 'DONOR').toUpperCase();
+        const targetType: ReportTargetType =
+          rawTarget === 'REQUEST' || rawTarget === 'USER' || rawTarget === 'GENERAL'
+            ? (rawTarget as ReportTargetType)
+            : 'DONOR';
         return {
           id: String(r.id),
           reporterUid: String(r.reporterUid || ''),
           reporterName: String(r.reporterName || 'Member'),
+          targetType,
+          relatedRequestId: r.relatedRequestId ? String(r.relatedRequestId) : null,
+          suspectUid: r.accusedUid ? String(r.accusedUid) : null,
           suspectPhone: r.accusedPhoneHash ? `SHA256:${String(r.accusedPhoneHash).slice(0, 10)}` : 'Protected',
           suspectName: String(r.accusedName || 'Suspect'),
+          category,
           reason: String(r.description || ''),
           status: st === 'ACTION_TAKEN' ? 'BLOCKED' : st === 'DISMISSED' ? 'DISMISSED' : 'OPEN',
           createdAtLabel: new Date(ms).toLocaleTimeString([], {
@@ -4922,13 +4993,14 @@ export function subscribeAdminScamReports(
 
 export async function adminUpdateScamReportStatusInFirestore(
   reportId: string,
-  status: 'OPEN' | 'BLOCKED' | 'DISMISSED'
+  status: 'OPEN' | 'BLOCKED' | 'DISMISSED',
+  moderateTarget = false
 ): Promise<void> {
   const mapped =
     status === 'BLOCKED' ? 'ACTION_TAKEN' : status === 'DISMISSED' ? 'DISMISSED' : 'UNDER_REVIEW';
   await apiFetch(`/api/v1/admin/reports/${encodeURIComponent(reportId)}/resolve`, {
     method: 'POST',
-    body: JSON.stringify({ status: mapped }),
+    body: JSON.stringify({ status: mapped, moderateTarget }),
   });
 }
 

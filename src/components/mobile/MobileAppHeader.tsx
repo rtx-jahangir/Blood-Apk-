@@ -56,6 +56,11 @@ interface MobileAppHeaderProps {
   onToggleSosSound?: () => void;
   ecoMode?: boolean;
   setEcoMode?: (enabled: boolean) => void;
+  canGoBack?: boolean;
+  onGoBack?: () => void;
+  backTargetLabel?: string;
+  onOpenChatWidget?: () => void;
+  onOpenPrivacyPolicy?: () => void;
 }
 
 export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
@@ -82,6 +87,11 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
   onToggleSosSound,
   ecoMode = true,
   setEcoMode,
+  canGoBack = false,
+  onGoBack,
+  backTargetLabel,
+  onOpenChatWidget,
+  onOpenPrivacyPolicy,
 }) => {
   const brand = useBrandConfig();
   const { isInstallable, isInstalled, promptInstall } = usePWAInstall();
@@ -116,17 +126,23 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
     }
   };
 
-  const showMobileBackButton = isDeckMode || activeTab !== 'home';
+  const showBackButton = Boolean(canGoBack || isDeckMode || activeTab !== 'home');
 
-  // Distinct signature color per navigation action
+  const handleHeaderBack = () => {
+    if (onGoBack) {
+      onGoBack();
+      return;
+    }
+    if (isDeckMode) onExitDeckMode();
+    else setActiveTab('home');
+  };
+
+  // Cohesive clinical navigation links (single unified rose active accent, calm neutral surface)
   const desktopNavItems: Array<{
     id: ActiveTab;
     labelBn: string;
     labelEn: string;
     icon: React.ComponentType<{ className?: string }>;
-    activeClass: string;
-    hoverClass: string;
-    iconTint: string;
     badge?: number;
   }> = [
     {
@@ -134,33 +150,18 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
       labelBn: 'হোম',
       labelEn: 'Home',
       icon: Home,
-      activeClass:
-        'bg-[#4f46e5] border-[#4338ca] text-white shadow-[0_6px_16px_-3px_rgba(79,70,229,0.45)]',
-      hoverClass:
-        'hover:bg-[#4f46e5] hover:border-[#4338ca] hover:text-white hover:shadow-[0_6px_16px_-3px_rgba(79,70,229,0.4)] hover:-translate-y-0.5',
-      iconTint: 'text-indigo-600 dark:text-indigo-400 group-hover:text-white',
     },
     {
       id: 'search',
       labelBn: 'ডোনার খুঁজুন',
       labelEn: 'Find Donors',
       icon: Search,
-      activeClass:
-        'bg-[#0284c7] border-[#0369a1] text-white shadow-[0_6px_16px_-3px_rgba(2,132,199,0.45)]',
-      hoverClass:
-        'hover:bg-[#0284c7] hover:border-[#0369a1] hover:text-white hover:shadow-[0_6px_16px_-3px_rgba(2,132,199,0.4)] hover:-translate-y-0.5',
-      iconTint: 'text-sky-600 dark:text-sky-400 group-hover:text-white',
     },
     {
       id: 'requests',
       labelBn: 'জরুরি আবেদন',
       labelEn: 'Requests',
       icon: Droplet,
-      activeClass:
-        'bg-[#ea580c] border-[#c2410c] text-white shadow-[0_6px_16px_-3px_rgba(234,88,12,0.45)]',
-      hoverClass:
-        'hover:bg-[#ea580c] hover:border-[#c2410c] hover:text-white hover:shadow-[0_6px_16px_-3px_rgba(234,88,12,0.4)] hover:-translate-y-0.5',
-      iconTint: 'text-orange-600 dark:text-amber-400 group-hover:text-white',
       badge: unreadSosCount > 0 ? unreadSosCount : undefined,
     },
     {
@@ -168,22 +169,12 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
       labelBn: 'লাইভ ম্যাপ',
       labelEn: 'Live Map',
       icon: MapPin,
-      activeClass:
-        'bg-[#0d9488] border-[#0f766e] text-white shadow-[0_6px_16px_-3px_rgba(13,148,136,0.45)]',
-      hoverClass:
-        'hover:bg-[#0d9488] hover:border-[#0f766e] hover:text-white hover:shadow-[0_6px_16px_-3px_rgba(13,148,136,0.4)] hover:-translate-y-0.5',
-      iconTint: 'text-teal-600 dark:text-teal-400 group-hover:text-white',
     },
     {
       id: 'chat',
       labelBn: 'চ্যাট',
       labelEn: 'Chat',
       icon: MessageSquare,
-      activeClass:
-        'bg-[#7c3aed] border-[#6d28d9] text-white shadow-[0_6px_16px_-3px_rgba(124,58,237,0.45)]',
-      hoverClass:
-        'hover:bg-[#7c3aed] hover:border-[#6d28d9] hover:text-white hover:shadow-[0_6px_16px_-3px_rgba(124,58,237,0.4)] hover:-translate-y-0.5',
-      iconTint: 'text-violet-600 dark:text-violet-400 group-hover:text-white',
       badge: unreadChatCount > 0 ? unreadChatCount : undefined,
     },
   ];
@@ -194,44 +185,63 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
     <header
       className={`sticky top-0 z-40 w-full border-b transition-colors ${
         ecoMode
-          ? 'bg-[#f8fbf9] dark:bg-[#08110c] border-emerald-200/75 dark:border-emerald-900/70'
-          : 'bg-white/95 dark:bg-[#091120]/95 backdrop-blur-md border-slate-200/90 dark:border-slate-800/90 shadow-[0_4px_18px_-4px_rgba(11,34,57,0.08)]'
+          ? 'bg-[#fbfcfb] dark:bg-[#090f0c] border-slate-200 dark:border-slate-800'
+          : 'bg-white/95 dark:bg-[#0b111c]/95 backdrop-blur-md border-slate-200/90 dark:border-slate-800/90 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]'
       }`}
     >
-      <div
-        className={`h-[3px] w-full ${
-          ecoMode
-            ? 'bg-gradient-to-r from-[#059669] via-[#0d9488] to-[#dc2626]'
-            : 'bg-gradient-to-r from-[#4f46e5] via-[#0284c7] via-[#0d9488] to-[#dc2626]'
-        }`}
-      />
-      <div className="max-w-6xl mx-auto h-16 px-3.5 sm:px-6 flex items-center justify-between gap-3 lg:gap-4">
-        {/* Zone 1: Brand Wordmark or Mobile Back Button */}
-        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-          {showMobileBackButton ? (
+      <div className="h-[2px] w-full bg-rose-400/80 dark:bg-rose-500/80" />
+      <div className="max-w-7xl mx-auto h-16 px-3.5 sm:px-6 flex items-center justify-between gap-3 lg:gap-4">
+        {/* Zone 1: Brand Wordmark or Universal Back Button */}
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
+          {showBackButton ? (
             <>
               <button
                 type="button"
-                onClick={() => {
-                  if (isDeckMode) onExitDeckMode();
-                  else setActiveTab('home');
-                }}
-                aria-label="Go Back"
-                className="lg:hidden min-h-[44px] min-w-[44px] rounded-xl btn-surface flex items-center justify-center cursor-pointer shrink-0"
+                onClick={handleHeaderBack}
+                aria-label={
+                  backTargetLabel
+                    ? `${lang === 'bn' ? 'ফিরে যান' : 'Back'}: ${backTargetLabel}`
+                    : lang === 'bn'
+                    ? 'ফিরে যান'
+                    : 'Go Back'
+                }
+                title={
+                  backTargetLabel
+                    ? `${lang === 'bn' ? 'ফিরে যান:' : 'Back to'} ${backTargetLabel}`
+                    : lang === 'bn'
+                    ? 'ফিরে যান'
+                    : 'Go Back'
+                }
+                className="lg:hidden min-h-[42px] min-w-[42px] px-2.5 rounded-xl btn-surface inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               >
-                <ArrowLeft className="w-5 h-5" />
+                <ArrowLeft className="w-4.5 h-4.5 text-rose-600 dark:text-rose-400 shrink-0" />
               </button>
               <h1 className="lg:hidden font-bold text-base text-[#0b2239] dark:text-white truncate">
                 {getScreenTitle()}
               </h1>
-              <div
-                onClick={() => {
-                  if (isDeckMode) onExitDeckMode();
-                  else setActiveTab('home');
-                }}
-                className="hidden lg:block cursor-pointer select-none"
-              >
-                <BrandLogo variant="lockup" size="sm" hideSubtitle />
+              <div className="hidden lg:flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleHeaderBack}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl btn-soft-rose text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  title={
+                    backTargetLabel
+                      ? `${lang === 'bn' ? 'ফিরে যান:' : 'Back to'} ${backTargetLabel}`
+                      : lang === 'bn'
+                      ? 'ফিরে যান'
+                      : 'Go Back'
+                  }
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+                </button>
+                <div
+                  onClick={() => setActiveTab('home')}
+                  className="cursor-pointer select-none"
+                  title={brand.brandName}
+                >
+                  <BrandLogo variant="lockup" size="sm" hideSubtitle />
+                </div>
               </div>
             </>
           ) : (
@@ -245,11 +255,11 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
           )}
         </div>
 
-        {/* Zone 2: Individual Color-Coded Desktop Navigation Buttons */}
+        {/* Zone 2: Clean Unified Clinical Desktop Navigation */}
         {!isDeckMode && (
           <nav
             aria-label="Desktop Navigation"
-            className="hidden lg:flex items-center gap-2"
+            className="hidden lg:flex items-center gap-1"
           >
             {desktopNavItems.map((item) => {
               const Icon = item.icon;
@@ -260,27 +270,29 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`group relative min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all duration-200 ${
+                  onClick={() => {
+                    if (item.id === 'chat' && onOpenChatWidget) {
+                      onOpenChatWidget();
+                      return;
+                    }
+                    setActiveTab(item.id);
+                  }}
+                  className={`relative min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                     isActive
-                      ? item.activeClass
-                      : `bg-slate-50/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 ${item.hoverClass}`
+                      ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/80 text-[#b91c1c] dark:text-rose-300'
+                      : 'bg-transparent border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <Icon
-                    className={`w-3.5 h-3.5 shrink-0 transition-colors ${
-                      isActive ? 'text-white' : item.iconTint
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isActive
+                        ? 'text-[#b91c1c] dark:text-rose-400'
+                        : 'text-slate-400 dark:text-slate-500'
                     }`}
                   />
                   <span>{lang === 'bn' ? item.labelBn : item.labelEn}</span>
                   {item.badge !== undefined && item.badge > 0 && (
-                    <span
-                      className={`text-[11px] font-mono font-black tabular-nums transition-colors ${
-                        isActive
-                          ? 'text-amber-200'
-                          : 'text-[#dc2626] dark:text-rose-400 group-hover:text-amber-200'
-                      }`}
-                    >
+                    <span className="text-[11px] font-mono font-bold tabular-nums text-[#b91c1c] dark:text-rose-400">
                       ({item.badge > 9 ? '9+' : item.badge})
                     </span>
                   )}
@@ -290,12 +302,12 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
           </nav>
         )}
 
-        {/* Zone 3: Emergency Request CTA + Distinct User vs Admin Account Tile + Settings Menu */}
+        {/* Zone 3: Single Primary Crimson CTA + Calm Neutral Account & Settings Controls */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenSOSModal}
-            className="hidden sm:inline-flex min-h-[42px] px-3.5 py-2 rounded-xl btn-crimson text-xs font-extrabold items-center gap-1.5 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex min-h-[40px] px-3.5 py-2 rounded-xl btn-crimson text-xs font-extrabold items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             <PlusCircle className="w-4 h-4 shrink-0" />
             <span>{lang === 'bn' ? 'জরুরি রক্ত চাই' : 'Request Blood'}</span>
@@ -305,14 +317,10 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
-              className={`group min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all duration-200 ${
-                isAdminAccount
-                  ? activeTab === 'profile'
-                    ? 'bg-[#d97706] border-[#b45309] text-white shadow-[0_6px_16px_-3px_rgba(217,119,6,0.45)]'
-                    : 'bg-amber-50/95 dark:bg-amber-950/45 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 hover:bg-[#d97706] hover:border-[#b45309] hover:text-white hover:-translate-y-0.5'
-                  : activeTab === 'profile'
-                    ? 'bg-[#059669] border-[#047857] text-white shadow-[0_6px_16px_-3px_rgba(5,150,105,0.45)]'
-                    : 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200 hover:bg-[#059669] hover:border-[#047857] hover:text-white hover:-translate-y-0.5'
+              className={`min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                activeTab === 'profile'
+                  ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-[#b91c1c] dark:text-rose-300'
+                  : 'btn-surface'
               }`}
               title={
                 isAdminAccount
@@ -321,21 +329,9 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
               }
             >
               {isAdminAccount ? (
-                <ShieldCheck
-                  className={`w-3.5 h-3.5 shrink-0 transition-colors ${
-                    activeTab === 'profile'
-                      ? 'text-white'
-                      : 'text-amber-600 dark:text-amber-400 group-hover:text-white'
-                  }`}
-                />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               ) : (
-                <UserIcon
-                  className={`w-3.5 h-3.5 shrink-0 transition-colors ${
-                    activeTab === 'profile'
-                      ? 'text-white'
-                      : 'text-emerald-600 dark:text-emerald-400 group-hover:text-white'
-                  }`}
-                />
+                <UserIcon className="w-3.5 h-3.5 shrink-0 text-[#b91c1c] dark:text-rose-400" />
               )}
               <span className="max-w-[92px] sm:max-w-[125px] truncate">{liveUserLabel}</span>
             </button>
@@ -343,9 +339,9 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="min-h-[42px] px-3.5 py-2 rounded-xl btn-indigo text-xs font-extrabold inline-flex items-center gap-1.5 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl btn-surface text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <LogIn className="w-3.5 h-3.5 shrink-0" />
+              <LogIn className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
               <span>{lang === 'bn' ? 'সাইন ইন' : 'Sign In'}</span>
             </button>
           )}
@@ -356,10 +352,10 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Open Quick Settings"
             aria-expanded={menuOpen}
-            className={`min-h-[42px] min-w-[42px] rounded-xl border flex items-center justify-center cursor-pointer shrink-0 transition-all duration-200 ${
+            className={`min-h-[40px] min-w-[40px] rounded-xl border flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
               menuOpen
-                ? 'bg-[#dc2626] border-[#b91c1c] text-white shadow-md'
-                : 'bg-slate-50/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-[#4f46e5] hover:border-[#4338ca] hover:text-white hover:-translate-y-0.5'
+                ? 'bg-slate-900 dark:bg-white border-slate-900 dark:border-white text-white dark:text-slate-900'
+                : 'btn-surface'
             }`}
           >
             {menuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -367,10 +363,10 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
         </div>
       </div>
 
-      {/* Streamlined, Clutter-Free Quick Settings Drawer (Fixed Large Text <-> Normal Text Toggle!) */}
+      {/* Streamlined, Theme-Cohesive Quick Settings Drawer */}
       {menuOpen && (
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] shadow-xl">
-          <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 space-y-3">
+        <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b111c] shadow-lg">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-4 space-y-3">
             {/* Row 1: Essential Display & Sound Toggles */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -380,7 +376,7 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl btn-sky text-xs font-bold cursor-pointer whitespace-nowrap"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl btn-surface text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
                   {lang === 'bn' ? 'Language: English' : 'ভাষা: বাংলা'}
                 </button>
@@ -388,18 +384,18 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => setDarkMode(!darkMode)}
-                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                    darkMode ? 'btn-amber' : 'btn-obsidian'
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    darkMode ? 'btn-obsidian' : 'btn-surface'
                   }`}
                 >
                   {darkMode ? (
                     <>
-                      <Sun className="w-3.5 h-3.5 shrink-0" />
+                      <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                       <span>{lang === 'bn' ? 'লাইট থিম' : 'Light Mode'}</span>
                     </>
                   ) : (
                     <>
-                      <Moon className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                      <Moon className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                       <span>{lang === 'bn' ? 'ডার্ক থিম' : 'Dark Mode'}</span>
                     </>
                   )}
@@ -410,8 +406,8 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                     type="button"
                     onClick={() => setSeniorMode(!seniorMode)}
                     aria-pressed={seniorMode}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      seniorMode ? 'btn-violet' : 'btn-surface'
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                      seniorMode ? 'btn-crimson' : 'btn-surface'
                     }`}
                   >
                     <Type className="w-3.5 h-3.5 shrink-0" />
@@ -432,8 +428,8 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                     type="button"
                     onClick={() => setEcoMode(!ecoMode)}
                     aria-pressed={ecoMode}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      ecoMode ? 'btn-emerald' : 'btn-surface'
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                      ecoMode ? 'btn-soft-emerald' : 'btn-surface'
                     }`}
                   >
                     <Leaf className="w-3.5 h-3.5 shrink-0" />
@@ -453,7 +449,7 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                   <button
                     type="button"
                     onClick={onToggleSosSound}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                       sosSoundEnabled ? 'btn-soft-emerald' : 'btn-soft-rose'
                     }`}
                   >
@@ -476,17 +472,19 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
               </div>
             </div>
 
-            {/* Row 2: Essential Actions Only (Clutter Removed, Color-Coded) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {/* Row 2: Essential Actions Only (Calm Theme-Cohesive Hierarchy) */}
+            <div
+              className={`grid grid-cols-1 sm:grid-cols-2 ${
+                liveUserLabel && onSignOut ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+              } gap-2.5`}
+            >
               <button
                 type="button"
                 onClick={() => {
                   onOpenRegisterModal('USER');
                   setMenuOpen(false);
                 }}
-                className={`min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap ${
-                  isAdminAccount ? 'btn-indigo' : 'btn-emerald'
-                }`}
+                className="min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl btn-crimson text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 <UserPlus className="w-4 h-4 shrink-0" />
                 <span className="truncate">
@@ -506,13 +504,29 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                   setActiveTab('eligibility');
                   setMenuOpen(false);
                 }}
-                className="min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl btn-teal text-xs font-bold cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl btn-surface text-xs font-bold cursor-pointer whitespace-nowrap"
               >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#b91c1c] dark:text-rose-400 shrink-0" />
                 <span className="truncate">
                   {lang === 'bn' ? 'রক্তদানের যোগ্যতা যাচাই' : 'Eligibility Check'}
                 </span>
               </button>
+
+              {onOpenPrivacyPolicy && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenPrivacyPolicy();
+                    setMenuOpen(false);
+                  }}
+                  className="min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl btn-surface text-xs font-bold cursor-pointer whitespace-nowrap"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="truncate">
+                    {lang === 'bn' ? 'প্রাইভেসি ও শর্তাবলি' : 'Privacy & Terms'}
+                  </span>
+                </button>
+              )}
 
               {!isInstalled && (
                 <button
@@ -528,11 +542,11 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                     }
                     setMenuOpen(false);
                   }}
-                  className="min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl btn-sky text-xs font-bold cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl btn-surface text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
-                  <Download className="w-4 h-4 shrink-0" />
+                  <Download className="w-4 h-4 text-[#b91c1c] dark:text-rose-400 shrink-0" />
                   <span className="truncate">
-                    {lang === 'bn' ? 'অ্যাপ ইনস্টল করুন' : 'Install App'}
+                    {lang === 'bn' ? 'ব্লাড অ্যাপ ইন স্টোর / ইনস্টল' : 'Blood App In Store'}
                   </span>
                 </button>
               )}

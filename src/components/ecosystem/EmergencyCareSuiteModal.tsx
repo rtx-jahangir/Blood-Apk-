@@ -35,6 +35,7 @@ import {
   Search,
   ShieldCheck,
   Copy,
+  ArrowLeft,
 } from 'lucide-react';
 
 export type CareSuiteTab =
@@ -401,19 +402,30 @@ export const EmergencyCareSuiteModal: React.FC<EmergencyCareSuiteModalProps> = (
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center p-2.5 sm:p-4 bg-black/80 overflow-y-auto modal-scroll-contain">
       <div className="w-full max-w-3xl my-2 sm:my-auto rounded-3xl bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white p-4 sm:p-6 shadow-2xl border border-slate-300 dark:border-slate-700 text-left space-y-4">
-        {/* Header */}
+        {/* Header with Back & Close */}
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-700">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 block">
-              {lang === 'bn'
-                ? 'বাংলাদেশ ইমার্জেন্সি মেডিকেল টুলকিট'
-                : 'BANGLADESH EMERGENCY MEDICAL SUITE'}
-            </span>
-            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white leading-snug">
-              {lang === 'bn'
-                ? 'মাতৃত্ব সুরক্ষা, ডেঙ্গু ট্র্যাকার, অ্যাম্বুলেন্স ভাড়া ও আইডি হাব'
-                : 'Maternity Pool, Dengue Tracker, Fair Fare & ICE Hub'}
-            </h2>
+          <div className="flex items-start gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+              className="min-h-[38px] px-2.5 rounded-xl btn-surface inline-flex items-center gap-1 text-xs font-bold cursor-pointer shrink-0 mt-0.5"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+            </button>
+            <div className="min-w-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 block">
+                {lang === 'bn'
+                  ? 'বাংলাদেশ ইমার্জেন্সি মেডিকেল টুলকিট'
+                  : 'BANGLADESH EMERGENCY MEDICAL SUITE'}
+              </span>
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white leading-snug">
+                {lang === 'bn'
+                  ? 'মাতৃত্ব সুরক্ষা, ডেঙ্গু ট্র্যাকার, অ্যাম্বুলেন্স ভাড়া ও আইডি হাব'
+                  : 'Maternity Pool, Dengue Tracker, Fair Fare & ICE Hub'}
+              </h2>
+            </div>
           </div>
           <button
             type="button"

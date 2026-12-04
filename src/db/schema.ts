@@ -926,6 +926,10 @@ export const reports = pgTable(
       .notNull()
       .references(() => users.uid, { onDelete: 'cascade' }),
     reporterName: varchar('reporter_name', { length: 140 }),
+    targetType: varchar('target_type', { length: 32 }).notNull().default('DONOR'), // DONOR | REQUEST | USER | GENERAL
+    relatedRequestId: uuid('related_request_id').references(() => bloodRequests.id, {
+      onDelete: 'set null',
+    }),
     accusedUid: varchar('accused_uid', { length: 128 }).references(() => users.uid, {
       onDelete: 'set null',
     }),

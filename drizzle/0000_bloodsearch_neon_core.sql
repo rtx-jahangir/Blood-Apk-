@@ -422,6 +422,8 @@ CREATE TABLE "reports" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"reporter_uid" varchar(128) NOT NULL,
 	"reporter_name" varchar(140),
+	"target_type" varchar(32) DEFAULT 'DONOR' NOT NULL,
+	"related_request_id" uuid,
 	"accused_uid" varchar(128),
 	"accused_name" varchar(140),
 	"accused_phone_hash" varchar(64),

@@ -322,7 +322,7 @@ export function createEmergencyApiApp(options?: {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader(
       'Permissions-Policy',
-      'camera=(), usb=(), payment=(), serial=(), bluetooth=(), midi=(), geolocation=(self), microphone=(self)'
+      'camera=(), usb=(), payment=(), serial=(), midi=(), geolocation=(self), microphone=(self)'
     );
     res.setHeader('Content-Security-Policy', cspDirectives);
     if (isProd) {

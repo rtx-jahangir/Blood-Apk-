@@ -24,6 +24,7 @@ import {
   subscribeAlertsForAuthorRequests,
   escalateBloodRequestInFirestore,
   updateBloodRequestTrackingInFirestore,
+  submitScamReportInFirestore,
 } from '../services/bloodSearchService';
 import {
   computeEscalationTargets,
@@ -71,6 +72,7 @@ import {
   Trash2,
   ShieldCheck,
   Navigation,
+  Flag,
   X,
 } from 'lucide-react';
 
@@ -179,6 +181,15 @@ export const RequestsFeed: React.FC<RequestsFeedProps> = ({
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [unsuccessfulByReq, setUnsuccessfulByReq] = useState<Record<string, string[]>>({});
   const autoEscalatedStepRef = useRef<Record<string, number>>({});
+
+  // Per-card abuse / fake request reporting state
+  const [reportingReq, setReportingReq] = useState<BloodRequest | null>(null);
+  const [reportCategory, setReportCategory] = useState<
+    'FAKE_REQUEST' | 'ILLEGAL_MONEY_DEMAND' | 'HARASSMENT' | 'OTHER'
+  >('FAKE_REQUEST');
+  const [reportReason, setReportReason] = useState<string>('');
+  const [isSubmittingReport, setIsSubmittingReport] = useState<boolean>(false);
+  const [reportFeedback, setReportFeedback] = useState<string | null>(null);
 
   const cloudUid = auth.currentUser?.uid || null;
   const devOtpUid = getStoredDevOtpSandboxSession()?.uid || null;
@@ -732,12 +743,12 @@ export const RequestsFeed: React.FC<RequestsFeedProps> = ({
 
       {/* Feed Header */}
       <div className="surface-card rounded-3xl overflow-hidden transition-colors">
-        <div className="section-jewel-ruby text-white px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="section-jewel-ruby px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
               {t.navRequestsFeed}
             </h1>
-            <p className="text-xs sm:text-sm text-rose-100/90 mt-1">
+            <p className="text-xs sm:text-sm text-rose-800/90 dark:text-rose-200/90 mt-1">
               {lang === 'bn'
                 ? 'সক্রিয় রক্তের আবেদন, রিয়েল-টাইম সাড়া ট্র্যাকিং ও সরাসরি হাসপাতাল যোগাযোগ'
                 : 'Verified emergency blood requests, real-time response tracking, and direct hospital contact'}
@@ -745,14 +756,14 @@ export const RequestsFeed: React.FC<RequestsFeedProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-white cursor-pointer min-h-[44px] px-3 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-white cursor-pointer min-h-[44px] px-3 rounded-xl bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 border border-rose-200 dark:border-rose-800/60">
               <input
                 id="sos-feed-show-resolved"
                 name="showResolved"
                 type="checkbox"
                 checked={showResolved}
                 onChange={(e) => setShowResolved(e.target.checked)}
-                className="rounded border-white/40 text-rose-600 w-4 h-4"
+                className="rounded border-rose-300 text-rose-600 w-4 h-4"
               />
               <span className="whitespace-nowrap">
                 {lang === 'bn' ? 'সম্পন্ন/বাতিল দেখান' : 'Show Resolved'}
@@ -1621,6 +1632,24 @@ export const RequestsFeed: React.FC<RequestsFeedProps> = ({
                       </button>
                     </div>
                   )}
+
+                  {!isOwner && (
+                    <div className="flex items-center justify-end pt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReportingReq(req);
+                          setReportCategory('FAKE_REQUEST');
+                          setReportReason('');
+                          setReportFeedback(null);
+                        }}
+                        className="min-h-[32px] px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      >
+                        <Flag className="w-3 h-3 shrink-0" />
+                        <span>{lang === 'bn' ? 'রিপোর্ট করুন' : 'Report'}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -2058,6 +2087,151 @@ export const RequestsFeed: React.FC<RequestsFeedProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Report Fake / Suspicious Request Modal */}
+      {reportingReq && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-4 bg-black/80 overflow-y-auto modal-scroll-contain"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'bn' ? 'রক্তের আবেদন রিপোর্ট করুন' : 'Report Blood Request'}
+        >
+          <div className="w-full max-w-md my-2 sm:my-auto rounded-2xl bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white p-5 shadow-2xl border border-slate-300 dark:border-slate-700 space-y-3.5 text-left">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-700 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Flag className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <h3 className="font-bold text-sm sm:text-base truncate">
+                  {lang === 'bn'
+                    ? `রিপোর্ট করুন · ${reportingReq.hospitalName}`
+                    : `Report Request · ${reportingReq.hospitalName}`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportingReq(null)}
+                aria-label="Close"
+                className="min-h-[36px] min-w-[36px] rounded-lg btn-surface flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {reportFeedback ? (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {reportFeedback}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setReportingReq(null)}
+                  className="w-full min-h-[40px] rounded-xl btn-crimson text-xs font-bold cursor-pointer"
+                >
+                  {lang === 'bn' ? 'ঠিক আছে' : 'Done'}
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (isSubmittingReport || !reportReason.trim()) return;
+                  setIsSubmittingReport(true);
+                  try {
+                    await submitScamReportInFirestore({
+                      suspectUid: reportingReq.authorUid || undefined,
+                      suspectPhone: reportingReq.contactPhone || 'N/A',
+                      suspectName: reportingReq.patientName || reportingReq.hospitalName,
+                      category: reportCategory,
+                      targetType: 'REQUEST',
+                      relatedRequestId: reportingReq.id,
+                      reason: reportReason.trim(),
+                    });
+                    setReportFeedback(
+                      lang === 'bn'
+                        ? '✓ আপনার রিপোর্ট অ্যাডমিন রিভিউতে পাঠানো হয়েছে।'
+                        : '✓ Your report has been sent to Admin moderation.'
+                    );
+                  } catch (err: any) {
+                    showNotice(
+                      err?.message ||
+                        (lang === 'bn'
+                          ? 'রিপোর্ট পাঠাতে ব্যর্থ হয়েছে।'
+                          : 'Failed to submit report.')
+                    );
+                    setReportingReq(null);
+                  } finally {
+                    setIsSubmittingReport(false);
+                  }
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'সমস্যার ধরন' : 'Issue Category'}
+                  </label>
+                  <select
+                    value={reportCategory}
+                    onChange={(e) => setReportCategory(e.target.value as any)}
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold"
+                  >
+                    <option value="FAKE_REQUEST">
+                      {lang === 'bn' ? 'ভুয়া রক্তের আবেদন / অস্তিত্বহীন রোগী' : 'Fake Blood Request'}
+                    </option>
+                    <option value="ILLEGAL_MONEY_DEMAND">
+                      {lang === 'bn' ? 'অবৈধ টাকা / বিকাশ ভাড়া দাবি' : 'Illegal Money / bKash Demand'}
+                    </option>
+                    <option value="HARASSMENT">
+                      {lang === 'bn' ? 'হয়রানি বা অসদাচরণ' : 'Harassment / Misconduct'}
+                    </option>
+                    <option value="OTHER">
+                      {lang === 'bn' ? 'অন্যান্য' : 'Other'}
+                    </option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'বিস্তারিত বিবরণ *' : 'Details *'}
+                  </label>
+                  <textarea
+                    required
+                    minLength={6}
+                    rows={3}
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    placeholder={
+                      lang === 'bn'
+                        ? 'কেন এই আবেদনটি রিপোর্ট করছেন সংক্ষেপে লিখুন...'
+                        : 'Describe why you are reporting this request...'
+                    }
+                    className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportingReq(null)}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl btn-surface font-bold cursor-pointer"
+                  >
+                    {lang === 'bn' ? 'ফিরে যান' : 'Cancel'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReport}
+                    className="min-h-[38px] px-4 py-1.5 rounded-xl btn-crimson font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {isSubmittingReport
+                      ? lang === 'bn'
+                        ? 'পাঠানো হচ্ছে...'
+                        : 'Sending...'
+                      : lang === 'bn'
+                      ? 'রিপোর্ট পাঠান'
+                      : 'Submit Report'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

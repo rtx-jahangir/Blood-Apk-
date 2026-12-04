@@ -10,6 +10,7 @@ import {
   Users,
   Trash2,
   Plus,
+  ArrowLeft,
 } from 'lucide-react';
 import { playEmergencyChime } from '../../utils/audioAlert';
 
@@ -177,19 +178,28 @@ export const ThalassemiaManagerModal: React.FC<ThalassemiaManagerModalProps> = (
         className="w-full max-w-2xl my-2 sm:my-auto rounded-3xl bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white p-4 sm:p-6 shadow-2xl border border-slate-300 dark:border-slate-700 transition-all text-left"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="flex items-start justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-rose-600 to-amber-600 text-white flex items-center justify-center shadow-md">
-              <Heart className="w-5 h-5 fill-white" />
+        {/* Modal Header with Back & Close */}
+        <div className="flex items-start justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+              className="min-h-[38px] px-2.5 rounded-xl btn-surface inline-flex items-center gap-1 text-xs font-bold cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+            </button>
+            <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
+              <Heart className="w-5 h-5 fill-current" />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
                 {lang === 'bn'
                   ? 'থ্যালাসেমিয়া ও নিয়মিত রক্ত সঞ্চালন ট্র্যাকার'
                   : 'Thalassemia & Routine Blood Tracker'}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                 {lang === 'bn'
                   ? 'থ্যালাসেমিয়া ও ডায়ালাইসিস রোগীদের ব্যক্তিগত রক্তদান শিডিউল ও ডোনার পুল'
                   : 'Personal recurring transfusion schedule and rotating donor pool'}
@@ -200,7 +210,8 @@ export const ThalassemiaManagerModal: React.FC<ThalassemiaManagerModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Close"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

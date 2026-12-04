@@ -13,6 +13,7 @@ import {
   getStoredDevOtpSandboxSession,
   fetchUnmaskedDonorContactIfAuthorized,
   normalizeFacebookProfileUrl,
+  submitScamReportInFirestore,
 } from '../services/bloodSearchService';
 import {
   requestFreshHighAccuracyGPS,
@@ -63,6 +64,7 @@ import {
   Hospital,
   ExternalLink,
   ShieldCheck,
+  Flag,
   X,
 } from 'lucide-react';
 
@@ -166,6 +168,15 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
   // Unsuccessful attempt tracking
   const [localUnsuccessfulIds, setLocalUnsuccessfulIds] = useState<string[]>([]);
   const [outcomeBanner, setOutcomeBanner] = useState<string | null>(null);
+
+  // Per-card abuse / fake donor reporting state
+  const [reportingDonor, setReportingDonor] = useState<Donor | null>(null);
+  const [reportCategory, setReportCategory] = useState<
+    'FAKE_DONOR' | 'ILLEGAL_MONEY_DEMAND' | 'HARASSMENT' | 'OTHER'
+  >('FAKE_DONOR');
+  const [reportReason, setReportReason] = useState<string>('');
+  const [isSubmittingReport, setIsSubmittingReport] = useState<boolean>(false);
+  const [reportFeedback, setReportFeedback] = useState<string | null>(null);
 
   // Cache of authorized unmasked direct contacts for opted-in cloud donors
   const [resolvedDirectContacts, setResolvedDirectContacts] = useState<
@@ -620,12 +631,12 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
 
       {/* CLEAN 2-STEP EASY DONOR FINDER CARD */}
       <div className="surface-card rounded-3xl overflow-hidden transition-colors">
-        <div className="section-jewel-ocean text-white px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="section-jewel-ocean px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg sm:text-xl font-black tracking-tight text-white">
+            <h1 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white">
               {lang === 'bn' ? 'রক্তদাতা খুঁজুন (নিজের মতো সার্চ)' : 'Find Blood Donors Easily'}
             </h1>
-            <p className="text-xs text-sky-100/90 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-sky-100/90 mt-0.5">
               {lang === 'bn'
                 ? '১) রক্তের গ্রুপ বেছে নিন · ২) নিজের মতো হাসপাতাল, এলাকা বা জেলা লিখে খুঁজুন'
                 : '1) Pick blood group · 2) Enter your own hospital, area, or district'}
@@ -1639,6 +1650,22 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                         )}
                       </div>
                     )}
+
+                    <div className="flex items-center justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReportingDonor(donor);
+                          setReportCategory('FAKE_DONOR');
+                          setReportReason('');
+                          setReportFeedback(null);
+                        }}
+                        className="min-h-[32px] px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      >
+                        <Flag className="w-3 h-3 shrink-0" />
+                        <span>{lang === 'bn' ? 'রিপোর্ট করুন' : 'Report'}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -1659,6 +1686,149 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {reportingDonor && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-4 bg-black/80 overflow-y-auto modal-scroll-contain"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'bn' ? 'রক্তদাতা রিপোর্ট করুন' : 'Report Donor Profile'}
+        >
+          <div className="w-full max-w-md my-2 sm:my-auto rounded-2xl bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white p-5 shadow-2xl border border-slate-300 dark:border-slate-700 space-y-3.5 text-left">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-700 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Flag className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <h3 className="font-bold text-sm sm:text-base truncate">
+                  {lang === 'bn'
+                    ? `রিপোর্ট করুন · ${reportingDonor.name}`
+                    : `Report Donor · ${reportingDonor.name}`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportingDonor(null)}
+                aria-label="Close"
+                className="min-h-[36px] min-w-[36px] rounded-lg btn-surface flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {reportFeedback ? (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {reportFeedback}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setReportingDonor(null)}
+                  className="w-full min-h-[40px] rounded-xl btn-crimson text-xs font-bold cursor-pointer"
+                >
+                  {lang === 'bn' ? 'ঠিক আছে' : 'Done'}
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (isSubmittingReport || !reportReason.trim()) return;
+                  setIsSubmittingReport(true);
+                  try {
+                    await submitScamReportInFirestore({
+                      suspectUid: reportingDonor.id,
+                      suspectPhone: reportingDonor.phone || 'MASKED',
+                      suspectName: reportingDonor.name,
+                      category: reportCategory,
+                      targetType: 'DONOR',
+                      reason: reportReason.trim(),
+                    });
+                    setReportFeedback(
+                      lang === 'bn'
+                        ? '✓ আপনার রিপোর্ট অ্যাডমিন রিভিউতে পাঠানো হয়েছে।'
+                        : '✓ Your report has been sent to Admin moderation.'
+                    );
+                  } catch (err: any) {
+                    setOutcomeBanner(
+                      err?.message ||
+                        (lang === 'bn'
+                          ? 'রিপোর্ট পাঠাতে ব্যর্থ হয়েছে।'
+                          : 'Failed to submit report.')
+                    );
+                    setReportingDonor(null);
+                  } finally {
+                    setIsSubmittingReport(false);
+                  }
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'সমস্যার ধরন' : 'Issue Category'}
+                  </label>
+                  <select
+                    value={reportCategory}
+                    onChange={(e) => setReportCategory(e.target.value as any)}
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold"
+                  >
+                    <option value="FAKE_DONOR">
+                      {lang === 'bn' ? 'ভুয়া প্রোফাইল / ভুল নম্বর' : 'Fake Profile / Wrong Number'}
+                    </option>
+                    <option value="ILLEGAL_MONEY_DEMAND">
+                      {lang === 'bn' ? 'অবৈধ টাকা বা বিকাশ ভাড়া দাবি' : 'Illegal Money / bKash Demand'}
+                    </option>
+                    <option value="HARASSMENT">
+                      {lang === 'bn' ? 'অসদাচরণ বা হয়রানি' : 'Harassment / Misconduct'}
+                    </option>
+                    <option value="OTHER">
+                      {lang === 'bn' ? 'অন্যান্য' : 'Other'}
+                    </option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'বিস্তারিত বিবরণ *' : 'Details *'}
+                  </label>
+                  <textarea
+                    required
+                    minLength={6}
+                    rows={3}
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    placeholder={
+                      lang === 'bn'
+                        ? 'কেন এই প্রোফাইলটি রিপোর্ট করছেন সংক্ষেপে লিখুন...'
+                        : 'Describe why you are reporting this donor...'
+                    }
+                    className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportingDonor(null)}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl btn-surface font-bold cursor-pointer"
+                  >
+                    {lang === 'bn' ? 'ফিরে যান' : 'Cancel'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReport}
+                    className="min-h-[38px] px-4 py-1.5 rounded-xl btn-crimson font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {isSubmittingReport
+                      ? lang === 'bn'
+                        ? 'পাঠানো হচ্ছে...'
+                        : 'Sending...'
+                      : lang === 'bn'
+                      ? 'রিপোর্ট পাঠান'
+                      : 'Submit Report'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

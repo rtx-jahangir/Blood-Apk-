@@ -35,6 +35,7 @@ import {
   Send,
   UserCheck,
   SkipForward,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface PhoneRevealModalProps {
@@ -78,6 +79,9 @@ export const PhoneRevealModal: React.FC<PhoneRevealModalProps> = ({
 
   // Scam reporting state
   const [showScamForm, setShowScamForm] = useState(false);
+  const [scamCategory, setScamCategory] = useState<
+    'ILLEGAL_MONEY_DEMAND' | 'FAKE_DONOR' | 'HARASSMENT' | 'OTHER'
+  >('ILLEGAL_MONEY_DEMAND');
   const [scamReason, setScamReason] = useState(
     'হাসপাতালে আসার আগে বিকাশ/নগদে গাড়িভাড়া বা টাকা দাবি করেছে'
   );
@@ -300,15 +304,18 @@ export const PhoneRevealModal: React.FC<PhoneRevealModalProps> = ({
     setIsReportingScam(true);
     try {
       await submitScamReportInFirestore({
+        suspectUid: donor.id,
         suspectPhone: activePhone,
         suspectName: donor.name,
+        category: scamCategory,
+        targetType: 'DONOR',
         reason: scamReason,
       });
       setShowScamForm(false);
       setScamFeedback(
         lang === 'bn'
-          ? '✓ রিপোর্ট গৃহীত হয়েছে! অ্যাডমিন টিম নম্বরটি যাচাই করে ব্যবস্থা নেবে।'
-          : '✓ Scam report submitted to Admin moderation!'
+          ? '✓ রিপোর্ট গৃহীত হয়েছে! অ্যাডমিন টিম যাচাই করে ব্যবস্থা নেবে।'
+          : '✓ Report submitted for Admin moderation!'
       );
     } catch (err: any) {
       setScamFeedback(err?.message || 'রিপোর্ট পাঠাতে সমস্যা হয়েছে।');
@@ -320,17 +327,26 @@ export const PhoneRevealModal: React.FC<PhoneRevealModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-4 bg-black/80 overflow-y-auto modal-scroll-contain transition-all">
       <div className="w-full max-w-md my-2 sm:my-auto rounded-2xl bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white p-5 sm:p-6 shadow-2xl border border-slate-300 dark:border-slate-700 text-left">
-        {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-slate-200 dark:border-slate-700">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400">
+        {/* Header with Back & Close */}
+        <div className="flex items-start justify-between pb-4 border-b border-slate-200 dark:border-slate-700 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+              className="min-h-[38px] px-2.5 rounded-xl btn-surface inline-flex items-center gap-1 text-xs font-bold cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+            </button>
+            <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-bold text-base text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white truncate">
                 {t.phoneRevealTitle}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {donor.name} · {donor.bloodGroup} · {freshnessText}
               </p>
             </div>
@@ -338,7 +354,8 @@ export const PhoneRevealModal: React.FC<PhoneRevealModalProps> = ({
           <button
             type="button"
             onClick={handleClose}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label="Close"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -735,6 +752,25 @@ export const PhoneRevealModal: React.FC<PhoneRevealModalProps> = ({
               </button>
             ) : (
               <form onSubmit={handleReportScam} className="space-y-2 pt-1 text-xs">
+                <select
+                  name="scamReportCategory"
+                  value={scamCategory}
+                  onChange={(e) => setScamCategory(e.target.value as any)}
+                  className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-red-300 dark:border-red-800 text-slate-900 dark:text-white text-xs font-semibold"
+                >
+                  <option value="ILLEGAL_MONEY_DEMAND">
+                    {lang === 'bn' ? 'অবৈধ টাকা / বিকাশ ভাড়া দাবি' : 'Illegal Money / bKash Demand'}
+                  </option>
+                  <option value="FAKE_DONOR">
+                    {lang === 'bn' ? 'ভুয়া রক্তদাতা / ভুল নম্বর' : 'Fake Donor / Wrong Number'}
+                  </option>
+                  <option value="HARASSMENT">
+                    {lang === 'bn' ? 'হয়রানি বা অসদাচরণ' : 'Harassment / Misconduct'}
+                  </option>
+                  <option value="OTHER">
+                    {lang === 'bn' ? 'অন্যান্য সমস্যা' : 'Other Issue'}
+                  </option>
+                </select>
                 <input
                   name="scamReportReason"
                   type="text"

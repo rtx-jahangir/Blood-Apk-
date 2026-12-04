@@ -133,20 +133,20 @@ export const AppUpdateBannerModal: React.FC<AppUpdateBannerModalProps> = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
       <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xl text-left">
-        {/* Clean Crimson Brand Top Header (bKash / Modern Mobile App Update Style) */}
-        <div className="banner-brand-strip px-5 py-4 text-white flex items-start justify-between gap-3">
+        {/* Soft Pastel Rose Header */}
+        <div className="banner-brand-strip px-5 py-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
               src="/assets/aistudio/image_771fa3d8.png"
               alt="BloodSearch"
-              className="w-11 h-11 rounded-2xl bg-white p-1 object-contain shadow-sm shrink-0"
+              className="w-11 h-11 rounded-2xl bg-white p-1 object-contain shadow-xs border border-rose-100 shrink-0"
             />
             <div>
-              <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-rose-200">
+              <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-200">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Update Available · v{displayVersion}</span>
               </div>
-              <h3 className="text-base font-black text-white leading-tight mt-0.5">
+              <h3 className="text-base font-black text-slate-900 dark:text-white leading-tight mt-0.5">
                 New BloodSearch Update
               </h3>
             </div>
@@ -155,7 +155,7 @@ export const AppUpdateBannerModal: React.FC<AppUpdateBannerModalProps> = () => {
           <button
             type="button"
             onClick={handleDismiss}
-            className="min-h-[32px] min-w-[32px] rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0"
+            className="min-h-[32px] min-w-[32px] rounded-xl bg-white/80 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-white border border-rose-200 dark:border-slate-700 flex items-center justify-center cursor-pointer shrink-0"
             aria-label="Maybe Later"
           >
             <X className="w-4 h-4" />

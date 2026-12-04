@@ -119,15 +119,15 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
 
       {/* 1-Tap Native Install Banner */}
       {shouldShowBanner && (
-        <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:right-4 z-40 sm:max-w-sm hero-brand-surface text-white p-3.5 rounded-2xl space-y-2">
+        <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:right-4 z-40 sm:max-w-sm hero-brand-surface p-3.5 rounded-2xl space-y-2 shadow-lg">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <BrandLogo variant="card" className="w-11 h-11 shrink-0" />
               <div className="min-w-0">
-                <h4 className="font-bold text-xs text-white leading-tight">
+                <h4 className="font-bold text-xs text-slate-900 dark:text-white leading-tight">
                   {lang === 'bn' ? 'BloodSearch অ্যাপ ফোনে ইনস্টল করুন' : 'Install BloodSearch App'}
                 </h4>
-                <p className="text-[10px] text-slate-300 truncate mt-0.5">
+                <p className="text-[10px] text-slate-600 dark:text-slate-300 truncate mt-0.5">
                   {lang === 'bn'
                     ? 'হোম স্ক্রিন থেকে ১-ট্যাপে ফুলস্ক্রিন APK স্টাইলে ব্যবহার করুন'
                     : 'Fast fullscreen access on your phone home screen'}
@@ -145,7 +145,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
               </button>
               <button
                 onClick={handleDismiss}
-                className="min-h-[38px] min-w-[34px] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                className="min-h-[38px] min-w-[34px] flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white cursor-pointer"
                 aria-label="Close install banner"
               >
                 <X className="w-4 h-4" />
@@ -153,7 +153,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
             </div>
           </div>
           {installHint && (
-            <p className="text-[11px] text-amber-300 font-medium border-t border-slate-800 pt-1.5">
+            <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium border-t border-slate-200 dark:border-slate-800 pt-1.5">
               {installHint}
             </p>
           )}

@@ -5,7 +5,11 @@ import type { PGlite } from '@electric-sql/pglite';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { CORE_BOOTSTRAP_SQL, CORE_BOOTSTRAP_STATEMENTS } from './bootstrapSql.ts';
-import { buildNeonPoolConfig, redactDatabaseUrl, type ValidatedNeonConnectionInfo } from './neonConfig.ts';
+import {
+  buildNeonPoolConfig,
+  sanitizeDatabaseLogMessage,
+  type ValidatedNeonConnectionInfo,
+} from './neonConfig.ts';
 import * as schema from './schema.ts';
 
 if (typeof window !== 'undefined' || typeof document !== 'undefined') {
@@ -66,6 +70,8 @@ const SCHEMA_EVOLUTION_ALTERS: readonly string[] = [
   `ALTER TABLE "private_contacts" ADD COLUMN IF NOT EXISTS "facebook_profile_url" text`,
   `ALTER TABLE "private_contacts" ADD COLUMN IF NOT EXISTS "exact_street_address" text`,
   `ALTER TABLE "private_contacts" ADD COLUMN IF NOT EXISTS "contact_visibility" varchar(28) DEFAULT 'REQUEST_ONLY' NOT NULL`,
+  `ALTER TABLE "reports" ADD COLUMN IF NOT EXISTS "target_type" varchar(32) DEFAULT 'DONOR' NOT NULL`,
+  `ALTER TABLE "reports" ADD COLUMN IF NOT EXISTS "related_request_id" uuid`,
 ];
 
 export function resetNeonSchemaHealthFlag(): void {
@@ -97,12 +103,13 @@ async function ensureNeonPoolSchemaReady(pool: pg.Pool, info: ValidatedNeonConne
                  (table_name = 'users' AND column_name IN ('phone_hint', 'blood_group', 'district', 'area', 'preferred_language', 'family_circle_json'))
                  OR (table_name = 'donor_profiles' AND column_name IN ('avatar_url', 'age', 'gender', 'weight_kg', 'upazila', 'masked_phone_hint', 'has_whatsapp', 'has_facebook', 'bio', 'last_availability_confirmed_at'))
                  OR (table_name = 'private_contacts' AND column_name IN ('whatsapp_number', 'facebook_profile_url', 'exact_street_address', 'contact_visibility'))
+                 OR (table_name = 'reports' AND column_name IN ('target_type', 'related_request_id'))
                )`
           ),
         ]);
 
         const needsTables = Number(tableRes.rows[0]?.cnt) < 10;
-        const needsCols = Number(colRes.rows[0]?.cnt) < 20;
+        const needsCols = Number(colRes.rows[0]?.cnt) < 22;
 
         if (needsTables || needsCols) {
           const client = await pool.connect();
@@ -123,7 +130,7 @@ async function ensureNeonPoolSchemaReady(pool: pg.Pool, info: ValidatedNeonConne
         return true;
       } catch (err) {
         neonBootstrapPromise = null;
-        const safeMsg = err instanceof Error ? redactDatabaseUrl(err.message) : 'Unknown Neon init error';
+        const safeMsg = err instanceof Error ? sanitizeDatabaseLogMessage(err.message) : 'Unknown Neon init error';
         console.error(`[MainPostgres] Neon schema/connection verification failed (${info.redactedUrl}): ${safeMsg}`);
         return false;
       }
@@ -162,7 +169,7 @@ export async function ensureMainPostgresReady(
     if (env !== process.env) {
       throw err;
     }
-    const safeMsg = err instanceof Error ? redactDatabaseUrl(err.message) : 'Invalid DATABASE_URL';
+    const safeMsg = err instanceof Error ? sanitizeDatabaseLogMessage(err.message) : 'Invalid DATABASE_URL';
     console.error(`[MainPostgres] DATABASE_URL configuration warning: ${safeMsg}`);
     current = {
       db: null,
@@ -187,6 +194,15 @@ export async function ensureMainPostgresReady(
     const ready = await ensureNeonPoolSchemaReady(current.pool, current.info);
     if (ready) {
       return current;
+    }
+    if (env === process.env && singletonPool === current.pool) {
+      const failedPool = singletonPool;
+      singletonPool = null;
+      singletonDb = null;
+      singletonInfo = null;
+      failedPool.end().catch(() => {});
+    } else if (env !== process.env) {
+      current.pool.end().catch(() => {});
     }
     if (isServerlessEnvironment(env)) {
       return {
@@ -261,11 +277,12 @@ export async function ensureMainPostgresReady(
                  (table_name = 'users' AND column_name IN ('phone_hint', 'blood_group', 'district', 'area', 'preferred_language', 'family_circle_json'))
                  OR (table_name = 'donor_profiles' AND column_name IN ('avatar_url', 'age', 'gender', 'weight_kg', 'upazila', 'masked_phone_hint', 'has_whatsapp', 'has_facebook', 'bio', 'last_availability_confirmed_at'))
                  OR (table_name = 'private_contacts' AND column_name IN ('whatsapp_number', 'facebook_profile_url', 'exact_street_address', 'contact_visibility'))
+                 OR (table_name = 'reports' AND column_name IN ('target_type', 'related_request_id'))
                )`
           ),
         ]);
         const needsTables = Number(tableRes.rows[0]?.cnt) < 10;
-        const needsCols = Number(colRes.rows[0]?.cnt) < 20;
+        const needsCols = Number(colRes.rows[0]?.cnt) < 22;
         if (needsTables) {
           await client.exec(CORE_BOOTSTRAP_SQL);
         }
@@ -290,7 +307,7 @@ export async function ensureMainPostgresReady(
         return singletonDb;
       } catch (err) {
         embeddedInitPromise = null;
-        const msg = err instanceof Error ? redactDatabaseUrl(err.message) : 'Embedded PG init error';
+        const msg = err instanceof Error ? sanitizeDatabaseLogMessage(err.message) : 'Embedded PG init error';
         console.error(`[MainPostgres] Embedded PostgreSQL fallback error: ${msg}`);
         return null;
       }
@@ -335,6 +352,16 @@ export function getNeonDatabase(env: NodeJS.ProcessEnv = process.env): {
     if (!poolConfig) {
       return { db: null, pool: null, info };
     }
+    const isolatedPool = new pg.Pool(poolConfig);
+    isolatedPool.on('error', (err) => {
+      const safeMsg = err?.message ? sanitizeDatabaseLogMessage(err.message) : 'Unknown pool error';
+      console.error(`[NeonPool] Isolated client error (${info.redactedUrl}): ${safeMsg}`);
+    });
+    return {
+      db: drizzle(isolatedPool, { schema }),
+      pool: isolatedPool,
+      info,
+    };
   }
 
   if (singletonDb && singletonInfo) {
@@ -349,7 +376,7 @@ export function getNeonDatabase(env: NodeJS.ProcessEnv = process.env): {
   singletonInfo = info;
   const pool = new pg.Pool(poolConfig);
   pool.on('error', (err) => {
-    const safeMsg = err?.message ? redactDatabaseUrl(err.message) : 'Unknown pool error';
+    const safeMsg = err?.message ? sanitizeDatabaseLogMessage(err.message) : 'Unknown pool error';
     console.error(`[NeonPool] Idle client error (${info.redactedUrl}): ${safeMsg}`);
   });
 

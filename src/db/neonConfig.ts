@@ -63,6 +63,26 @@ export function redactDatabaseUrl(rawUrl: string | undefined | null): string {
   }
 }
 
+/**
+ * Scrubs any embedded postgres:// or postgresql:// credentials inside free-text error messages
+ * while preserving the underlying network/SQL diagnostic message for troubleshooting.
+ */
+export function sanitizeDatabaseLogMessage(rawMessage: string | undefined | null): string {
+  if (!rawMessage || !rawMessage.trim()) return 'Unknown PostgreSQL error';
+  return rawMessage
+    .replace(/postgres(?:ql)?:\/\/[^\s'"`)\]}]+/gi, (matchedUrl) => redactDatabaseUrl(matchedUrl))
+    .replace(/([a-z0-9._-]+):([^@\s]+)@/gi, (_m, user) => `${String(user).slice(0, 2)}***:********@`);
+}
+
+function isPlaceholderExampleDatabaseHost(host: string): boolean {
+  const lower = host.trim().toLowerCase();
+  return (
+    lower === 'ep-example-pooler.ap-southeast-1.aws.neon.tech' ||
+    lower.startsWith('ep-example.') ||
+    lower.startsWith('ep-example-pooler.')
+  );
+}
+
 export function resolveDbCutoverMode(env: NodeJS.ProcessEnv = process.env): DbCutoverMode {
   const raw = (env.DB_CUTOVER_MODE || '').trim().toUpperCase();
   if (raw === 'MAINTENANCE_READ_ONLY') return 'MAINTENANCE_READ_ONLY';
@@ -135,6 +155,22 @@ export function validateAndNormalizeNeonUrl(
     host.includes('.azure.neon.tech') ||
     host.includes('.gcp.neon.tech');
   const isPooledEndpoint = host.includes('-pooler.') || parsed.port === '6543';
+
+  if (isPlaceholderExampleDatabaseHost(host)) {
+    return {
+      configured: false,
+      connectionString: '',
+      redactedUrl: redactDatabaseUrl(trimmed),
+      host,
+      database: parsed.pathname.replace(/^\//, '') || 'neondb',
+      isNeonHost,
+      isPooledEndpoint,
+      sslMode: (parsed.searchParams.get('sslmode') || 'verify-full').trim().toLowerCase(),
+      environment,
+      cutoverMode,
+      warnings: ['DATABASE_URL points to an example placeholder hostname; falling back cleanly.'],
+    };
+  }
 
   if (!parsed.password && !isLocalHost) {
     throw new Error('INSECURE_DATABASE_URL: Remote PostgreSQL connection requires strong password authentication.');

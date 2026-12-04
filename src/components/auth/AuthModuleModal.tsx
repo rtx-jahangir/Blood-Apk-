@@ -35,6 +35,7 @@ import {
   User as UserIcon,
   ShieldCheck,
   ArrowRight,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface AuthModuleModalProps {
@@ -555,13 +556,27 @@ export const AuthModuleModal: React.FC<AuthModuleModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto modal-scroll-contain animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={lang === 'bn' ? 'সাইন ইন ও অ্যাকাউন্ট' : 'Sign In & Account'}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto modal-scroll-contain animate-in fade-in duration-200"
+    >
       <div className="w-full max-w-md my-auto rounded-3xl bg-white dark:bg-[#0c1424] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-950/30 overflow-hidden text-left transition-all">
-        {/* Sleek Modern Header */}
-        <div className="relative px-6 pt-6 pb-4 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-b from-rose-50/50 dark:from-rose-950/20 to-transparent">
+        {/* Sleek Soft Header with Back & Close */}
+        <div className="relative px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-b from-rose-50/70 dark:from-rose-950/20 to-transparent">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center text-white shadow-md shadow-rose-600/20 shrink-0 ring-4 ring-rose-500/10">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+                className="min-h-[38px] px-2.5 rounded-xl bg-white/90 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 inline-flex items-center gap-1 text-xs font-bold cursor-pointer shrink-0 transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+              </button>
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-400 to-rose-600 flex items-center justify-center text-white shadow-sm shrink-0 ring-4 ring-rose-500/10">
                 <BrandLogo variant="mark" size="sm" />
               </div>
               <div className="min-w-0">
@@ -593,7 +608,7 @@ export const AuthModuleModal: React.FC<AuthModuleModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
               aria-label="Close"
             >
               <X className="w-4 h-4" />

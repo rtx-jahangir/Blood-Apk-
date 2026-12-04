@@ -45,7 +45,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), usb=(), payment=(), serial=(), bluetooth=(), midi=(), geolocation=(self), microphone=(self)"
+          "value": "camera=(), usb=(), payment=(), serial=(), midi=(), geolocation=(self), microphone=(self)"
         }
       ]
     },

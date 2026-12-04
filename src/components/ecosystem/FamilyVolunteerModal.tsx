@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   Trash2,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface FamilyVolunteerModalProps {
@@ -154,19 +155,28 @@ export const FamilyVolunteerModal: React.FC<FamilyVolunteerModalProps> = ({
         className="w-full max-w-xl my-2 sm:my-auto rounded-3xl bg-white dark:bg-[#0f172a] p-4 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-800 transition-all text-left"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm">
+        {/* Header with Back & Close */}
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+              className="min-h-[38px] px-2.5 rounded-xl btn-surface inline-flex items-center gap-1 text-xs font-bold cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+            </button>
+            <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-300 flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
                 {lang === 'bn'
                   ? 'ফ্যামিলি রক্ত সুরক্ষা ও জরুরি হটলাইন'
                   : 'Family Blood Circle & Official Hotlines'}
               </h2>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-500 dark:text-slate-400 block truncate">
                 {lang === 'bn'
                   ? 'নিজের পরিবারের রক্তের গ্রুপ সংরক্ষণ ও ভেরিফাইড ব্লাড সেন্টার নম্বর'
                   : 'Save your family blood groups & call verified institutional blood banks'}
@@ -176,7 +186,8 @@ export const FamilyVolunteerModal: React.FC<FamilyVolunteerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            aria-label="Close"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { ensureMainPostgresReady, resetNeonSchemaHealthFlag, type BloodSearchDatabase } from '../db/index.ts';
-import { redactDatabaseUrl } from '../db/neonConfig.ts';
+import { redactDatabaseUrl, sanitizeDatabaseLogMessage } from '../db/neonConfig.ts';
 import { users } from '../db/schema.ts';
 import { evaluateNeonHealthAndLimits } from '../db/neonMonitor.ts';
 import {
@@ -279,10 +279,27 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
       return;
     }
     const errObj = err && typeof err === 'object' ? (err as Record<string, unknown>) : null;
-    const errCode = typeof errObj?.code === 'string' ? errObj.code : '';
-    const errTable = typeof errObj?.table === 'string' ? errObj.table : '';
-    const errCol = typeof errObj?.column === 'string' ? errObj.column : '';
-    const safeMsg = err instanceof Error ? redactDatabaseUrl(err.message) : 'UnknownError';
+    const causeObj =
+      errObj?.cause && typeof errObj.cause === 'object' ? (errObj.cause as Record<string, unknown>) : null;
+    const errCode =
+      typeof errObj?.code === 'string'
+        ? errObj.code
+        : typeof causeObj?.code === 'string'
+          ? causeObj.code
+          : '';
+    const errTable =
+      typeof errObj?.table === 'string'
+        ? errObj.table
+        : typeof causeObj?.table === 'string'
+          ? causeObj.table
+          : '';
+    const errCol =
+      typeof errObj?.column === 'string'
+        ? errObj.column
+        : typeof causeObj?.column === 'string'
+          ? causeObj.column
+          : '';
+    const safeMsg = err instanceof Error ? sanitizeDatabaseLogMessage(err.message) : 'UnknownError';
 
     if (
       errCode === '42703' ||
@@ -321,6 +338,33 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
         ok: false,
         code: 'DATABASE_TEMPORARILY_UNAVAILABLE',
         message: 'Database connection is temporarily busy. Please try again in a moment.',
+      });
+      return;
+    }
+
+    if (errCode === '23505') {
+      res.status(409).json({
+        ok: false,
+        code: 'CONFLICT_DUPLICATE_RECORD',
+        message: 'A matching record already exists. Please refresh and try again.',
+      });
+      return;
+    }
+
+    if (errCode === '22001' || errCode === '22P02' || errCode === '23514' || errCode === '23502') {
+      res.status(400).json({
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        message: 'One or more submitted fields have an invalid format or length.',
+      });
+      return;
+    }
+
+    if (errCode === '23503') {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_REFERENCE',
+        message: 'Referenced user or request record was not found.',
       });
       return;
     }
@@ -2195,6 +2239,8 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
       if (!actor) return;
 
       const report = await createScamReportTx(db, actor, {
+        targetType: req.body?.targetType ?? null,
+        relatedRequestId: req.body?.relatedRequestId ?? null,
         accusedUid: req.body?.accusedUid ?? null,
         accusedName: req.body?.accusedName ?? null,
         accusedPhone: req.body?.accusedPhone ?? null,
@@ -2239,14 +2285,21 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
       const rawStatus = String(req.body?.status || 'ACTION_TAKEN').toUpperCase();
       const status: 'UNDER_REVIEW' | 'ACTION_TAKEN' | 'DISMISSED' =
         rawStatus === 'UNDER_REVIEW' || rawStatus === 'DISMISSED' ? rawStatus : 'ACTION_TAKEN';
+      const moderateTarget = Boolean(req.body?.moderateTarget);
 
       const updated = await resolveScamReportAdminTx(
         db,
         actor,
         String(req.params.reportId || ''),
         status,
-        req.body?.resolutionNote ? String(req.body.resolutionNote) : undefined
+        req.body?.resolutionNote ? String(req.body.resolutionNote) : undefined,
+        moderateTarget
       );
+      if (moderateTarget && status === 'ACTION_TAKEN') {
+        donorSearchCache.clear();
+        realtimeHub.emitEvent('donors:updated', 'public:donors', {});
+        realtimeHub.emitEvent('requests:updated', 'public:requests', {});
+      }
       realtimeHub.emitEvent('reports:updated', 'admin:ops', { reportId: updated.id });
       res.json({ ok: true, report: updated });
     } catch (err) {

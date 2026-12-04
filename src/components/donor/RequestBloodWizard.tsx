@@ -49,6 +49,7 @@ import {
   ChevronUp,
   Hospital,
   Send,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface RequestBloodWizardProps {
@@ -419,33 +420,44 @@ export const RequestBloodWizard: React.FC<RequestBloodWizardProps> = ({
       onClick={() => showHospitalSuggestions && setShowHospitalSuggestions(false)}
     >
       <div className="w-full max-w-lg my-2 sm:my-auto rounded-3xl bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white overflow-hidden shadow-2xl border border-slate-300 dark:border-slate-700 transition-colors flex flex-col justify-between text-left">
-        {/* Jewel Header */}
-        <div className="section-jewel-ruby text-white px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-white">
-              {submittedState === 'FORM'
-                ? lang === 'bn'
-                  ? 'জরুরি রক্তের রিকোয়েস্ট দিন'
-                  : 'Post Blood Request'
-                : lang === 'bn'
-                  ? 'রিকোয়েস্ট লাইভ হয়েছে!'
-                  : 'Request Is Now Live!'}
-            </h2>
-            <p className="text-xs text-rose-100/90 mt-0.5">
-              {submittedState === 'FORM'
-                ? lang === 'bn'
-                  ? 'নিজের মতো রোগীর নাম, গ্রুপ, হাসপাতাল ও মোবাইল নম্বর দিন'
-                  : 'Enter your blood group, patient/contact name, hospital & mobile number'
-                : lang === 'bn'
-                  ? 'নিচের প্রস্তুত রক্তদাতাদের এখনই সরাসরি কল করতে পারেন'
-                  : 'You can also call ready donors directly below right now'}
-            </p>
+        {/* Soft Pastel Header with Back & Close */}
+        <div className="section-jewel-ruby px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={handleFinish}
+              aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+              className="min-h-[40px] px-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 text-slate-800 dark:text-white border border-rose-200 dark:border-rose-800/60 inline-flex items-center gap-1 text-xs font-bold cursor-pointer shrink-0 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+            </button>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
+                {submittedState === 'FORM'
+                  ? lang === 'bn'
+                    ? 'জরুরি রক্তের রিকোয়েস্ট দিন'
+                    : 'Post Blood Request'
+                  : lang === 'bn'
+                    ? 'রিকোয়েস্ট লাইভ হয়েছে!'
+                    : 'Request Is Now Live!'}
+              </h2>
+              <p className="text-xs text-rose-800/90 dark:text-rose-200/90 mt-0.5 truncate">
+                {submittedState === 'FORM'
+                  ? lang === 'bn'
+                    ? 'নিজের মতো রোগীর নাম, গ্রুপ, হাসপাতাল ও মোবাইল নম্বর দিন'
+                    : 'Enter blood group, patient/contact name, hospital & mobile'
+                  : lang === 'bn'
+                    ? 'নিচের প্রস্তুত রক্তদাতাদের এখনই সরাসরি কল করতে পারেন'
+                    : 'You can also call ready donors directly below right now'}
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={handleFinish}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/20 cursor-pointer shrink-0 transition-colors"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/80 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-white border border-rose-200 dark:border-rose-800/60 cursor-pointer shrink-0 transition-colors"
             aria-label="Close"
           >
             <X className="w-5 h-5" />

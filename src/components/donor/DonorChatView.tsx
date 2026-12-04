@@ -64,6 +64,7 @@ interface DonorChatViewProps {
   onClearInitialDonor?: () => void;
   onOpenAuthModal?: () => void;
   onOpenRegister?: () => void;
+  compactDrawer?: boolean;
 }
 
 interface ActivePeerTarget {
@@ -125,6 +126,7 @@ export const DonorChatView: React.FC<DonorChatViewProps> = ({
   onClearInitialDonor,
   onOpenAuthModal,
   onOpenRegister,
+  compactDrawer = false,
 }) => {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -1042,7 +1044,13 @@ export const DonorChatView: React.FC<DonorChatViewProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-[#111b21] rounded-2xl sm:rounded-3xl overflow-hidden shadow-md border border-slate-300 dark:border-slate-700 h-[calc(100dvh-146px)] min-h-[430px] max-h-[740px] flex flex-col @2xl:flex-row text-left">
+    <div
+      className={`bg-white dark:bg-[#111b21] overflow-hidden flex flex-col @2xl:flex-row text-left ${
+        compactDrawer
+          ? 'h-full min-h-0 rounded-none border-0 shadow-none'
+          : 'rounded-2xl sm:rounded-3xl shadow-md border border-slate-300 dark:border-slate-700 h-[calc(100dvh-196px)] lg:h-[calc(100dvh-152px)] min-h-[420px]'
+      }`}
+    >
       {/* ===================================================================== */}
       {/* LEFT PANE: WHATSAPP-STYLE INBOX & USER DIRECTORY                      */}
       {/* ===================================================================== */}
@@ -1451,19 +1459,20 @@ export const DonorChatView: React.FC<DonorChatViewProps> = ({
         }`}
       >
         {/* Active Room Header */}
-        <div className="px-3 py-2.5 bg-[#075e54] dark:bg-[#202c33] text-white flex items-center justify-between gap-2 shadow-xs shrink-0">
+        <div className="px-3 py-2.5 section-jewel-emerald text-slate-900 dark:text-white flex items-center justify-between gap-2 shadow-xs shrink-0">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setShowMobileRoom(false)}
-              className="@2xl:hidden p-1.5 -ml-1 rounded-lg text-white hover:bg-white/10 cursor-pointer shrink-0"
-              title="Back to chats"
+              className="@2xl:hidden min-h-[40px] min-w-[40px] rounded-xl btn-surface flex items-center justify-center cursor-pointer shrink-0"
+              title={lang === 'bn' ? 'চ্যাট তালিকায় ফিরুন' : 'Back to chats'}
+              aria-label={lang === 'bn' ? 'চ্যাট তালিকায় ফিরুন' : 'Back to chats'}
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4.5 h-4.5 text-emerald-700 dark:text-emerald-300" />
             </button>
 
             {isCommunityActive ? (
-              <div className="w-9 h-9 rounded-2xl bg-[#25D366] text-slate-950 flex items-center justify-center font-black text-sm shrink-0">
+              <div className="w-9 h-9 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black text-sm shrink-0">
                 🇧🇩
               </div>
             ) : (
@@ -1473,13 +1482,13 @@ export const DonorChatView: React.FC<DonorChatViewProps> = ({
                   (e.currentTarget as HTMLImageElement).src = DEFAULT_AVATAR_DATA_URI;
                 }}
                 alt={enrichedPeer?.peerName || 'User'}
-                className="w-9 h-9 rounded-2xl object-cover ring-2 ring-white/25 shrink-0"
+                className="w-9 h-9 rounded-2xl object-cover ring-2 ring-emerald-200 dark:ring-white/25 shrink-0"
               />
             )}
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <h3 className="font-bold text-xs @md:text-sm text-white truncate">
+                <h3 className="font-bold text-xs @md:text-sm text-slate-900 dark:text-white truncate">
                   {isCommunityActive
                     ? lang === 'bn'
                       ? 'সবার উন্মুক্ত লাইভ চ্যাট (BD)'
@@ -1487,12 +1496,12 @@ export const DonorChatView: React.FC<DonorChatViewProps> = ({
                     : enrichedPeer?.peerName}
                 </h3>
                 {!isCommunityActive && enrichedPeer && (
-                  <span className="px-1.5 py-0.2 rounded bg-rose-600 text-white font-black text-[10px] shrink-0">
+                  <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-600 text-rose-800 dark:text-white font-black text-[10px] shrink-0">
                     {enrichedPeer.peerGroup}
                   </span>
                 )}
               </div>
-              <p className="text-[10px] text-emerald-100 truncate">
+              <p className="text-[10px] text-emerald-800 dark:text-emerald-200 truncate">
                 {isCommunityActive
                   ? lang === 'bn'
                     ? 'আনলিমিটেড লাইভ চ্যাট · GPS লোকেশন ও প্রেসক্রিপশন ছবি পাঠান'
@@ -1507,7 +1516,7 @@ export const DonorChatView: React.FC<DonorChatViewProps> = ({
             <button
               type="button"
               onClick={() => handleSendViaWhatsAppAndSave()}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#25D366] hover:bg-emerald-400 text-slate-950 font-black text-xs transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs whitespace-nowrap"
               title="Send via WhatsApp & Auto-Save in Chat"
             >
               <svg className="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">

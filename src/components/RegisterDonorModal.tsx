@@ -59,6 +59,7 @@ import {
   Lock,
   Eye,
   EyeOff,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface RegisterDonorModalProps {
@@ -235,8 +236,11 @@ export const RegisterDonorModal: React.FC<RegisterDonorModalProps> = ({
               ? source.upazila
               : ''
           );
-          if (typeof source.availableToDonate === 'boolean') {
+          const hasCompletedDonorProfile = Boolean(cleanSavedPhone && source.bloodGroup);
+          if (hasCompletedDonorProfile && typeof source.availableToDonate === 'boolean') {
             setAvailable(source.availableToDonate);
+          } else {
+            setAvailable(true);
           }
           if (typeof source.shareDirectContact === 'boolean') {
             setShareDirectContact(source.shareDirectContact);
@@ -774,23 +778,35 @@ export const RegisterDonorModal: React.FC<RegisterDonorModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={lang === 'bn' ? 'রক্তদাতা প্রোফাইল সেটআপ' : 'Donor Profile Setup'}
       className="fixed inset-0 z-50 flex items-start justify-center p-2.5 sm:p-4 bg-black/80 overflow-y-auto modal-scroll-contain"
       onClick={() => showAreaSuggestions && setShowAreaSuggestions(false)}
     >
       <div className="w-full max-w-lg my-2 sm:my-auto rounded-3xl bg-white dark:bg-[#111827] text-slate-900 dark:text-white overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 text-left">
-        {/* Jewel Header (Distinct Emerald for User Donor vs Royal Indigo for Admin) */}
+        {/* Soft Pastel Header with Back & Close */}
         <div
           className={`${
             isAdminSession ? 'section-jewel-indigo' : 'section-jewel-emerald'
-          } text-white px-4 sm:px-6 py-4 flex items-center justify-between gap-3`}
+          } px-4 sm:px-6 py-4 flex items-center justify-between gap-3`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={lang === 'bn' ? 'ফিরে যান' : 'Back'}
+              className="min-h-[40px] px-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 inline-flex items-center gap-1 text-xs font-bold cursor-pointer shrink-0 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+            </button>
             <BrandLogo size="sm" />
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-black text-white truncate">
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
                 {lang === 'bn' ? 'রক্তদাতা প্রোফাইল সেটআপ' : 'Donor Profile Setup'}
               </h2>
-              <p className="text-xs text-white/90 truncate">
+              <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
                 {lang === 'bn'
                   ? 'নিজের নাম, বয়স, ওজন, রক্তের গ্রুপ ও ঠিকানা দিন (কোনো তথ্য অটো নেওয়া হয় না)'
                   : 'Enter your own name, age, weight, blood group & address manually'}
@@ -801,7 +817,7 @@ export const RegisterDonorModal: React.FC<RegisterDonorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 text-white border border-white/20 cursor-pointer shrink-0 transition-colors"
+            className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center bg-white/85 dark:bg-slate-900/75 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-white border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0 transition-colors"
             aria-label="Close"
           >
             <X className="w-5 h-5" />

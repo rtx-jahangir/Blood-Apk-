@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActiveTab, Language } from '../types';
-import { Home, Search, PlusCircle, MessageCircle, ShieldCheck, User } from 'lucide-react';
+import { Home, Search, PlusCircle, MapPin, ShieldCheck, User } from 'lucide-react';
 
 interface MobileBottomNavProps {
   activeTab: ActiveTab;
@@ -18,7 +18,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   lang,
   userRole = 'USER',
   unreadSosCount = 0,
-  unreadChatCount = 0,
   onOpenSOSModal,
 }) => {
   const isAdmin = userRole === 'ADMIN';
@@ -29,14 +28,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       className="lg:hidden fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-[#091120]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800/90 shadow-[0_-6px_24px_rgba(11,34,57,0.08)] pb-safe transition-colors"
     >
       <div className="max-w-lg mx-auto h-16 px-2 grid grid-cols-5 items-center gap-1.5">
-        {/* 1. Home (Indigo) */}
+        {/* 1. Home */}
         <button
           type="button"
           onClick={() => setActiveTab('home')}
-          className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-all duration-200 ${
+          className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-colors ${
             activeTab === 'home'
-              ? 'bg-[#4f46e5] border-[#4338ca] text-white font-bold shadow-sm'
-              : 'bg-slate-50/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#4f46e5] hover:border-[#4338ca] hover:text-white font-semibold'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/80 text-[#b91c1c] dark:text-rose-300 font-bold'
+              : 'bg-transparent border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-semibold'
           }`}
         >
           <Home className="w-4.5 h-4.5 stroke-[2.2]" />
@@ -45,14 +44,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           </span>
         </button>
 
-        {/* 2. Search Donors (Sky) */}
+        {/* 2. Search Donors */}
         <button
           type="button"
           onClick={() => setActiveTab('search')}
-          className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-all duration-200 ${
+          className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-colors ${
             activeTab === 'search' || activeTab === 'onboarding'
-              ? 'bg-[#0284c7] border-[#0369a1] text-white font-bold shadow-sm'
-              : 'bg-slate-50/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#0284c7] hover:border-[#0369a1] hover:text-white font-semibold'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/80 text-[#b91c1c] dark:text-rose-300 font-bold'
+              : 'bg-transparent border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-semibold'
           }`}
         >
           <Search className="w-4.5 h-4.5 stroke-[2.2]" />
@@ -67,7 +66,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             type="button"
             onClick={onOpenSOSModal}
             aria-label={lang === 'bn' ? 'জরুরি রক্তের আবেদন করুন' : 'Post Emergency Blood Request'}
-            className="relative w-full min-h-[48px] px-2 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] border border-[#b91c1c] text-white flex flex-col items-center justify-center gap-0.5 shadow-md cursor-pointer whitespace-nowrap transition-all duration-200"
+            className="relative w-full min-h-[48px] px-2 rounded-xl btn-crimson text-white flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
           >
             <PlusCircle className="w-5 h-5 stroke-[2.3]" />
             <span className="text-[10px] font-black tracking-tight leading-none">
@@ -81,45 +80,34 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           </button>
         </div>
 
-        {/* 4. Live Chat (Violet) */}
+        {/* 4. Live Map (Moved from embedded Home map) */}
         <button
           type="button"
-          onClick={() => setActiveTab('chat')}
-          className={`relative min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-all duration-200 ${
-            activeTab === 'chat'
-              ? 'bg-[#7c3aed] border-[#6d28d9] text-white font-bold shadow-sm'
-              : 'bg-slate-50/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#7c3aed] hover:border-[#6d28d9] hover:text-white font-semibold'
+          onClick={() => setActiveTab('map')}
+          className={`relative min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-colors ${
+            activeTab === 'map'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/80 text-[#b91c1c] dark:text-rose-300 font-bold'
+              : 'bg-transparent border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-semibold'
           }`}
         >
-          <div className="relative">
-            <MessageCircle className="w-4.5 h-4.5 stroke-[2.2]" />
-            {unreadChatCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-md bg-rose-600 text-white text-[9px] font-bold tabular-nums flex items-center justify-center">
-                {unreadChatCount > 9 ? '9+' : unreadChatCount}
-              </span>
-            )}
-          </div>
+          <MapPin className="w-4.5 h-4.5 stroke-[2.2]" />
           <span className="text-[10px] leading-tight">
-            {lang === 'bn' ? 'চ্যাট' : 'Chat'}
+            {lang === 'bn' ? 'ম্যাপ' : 'Map'}
           </span>
         </button>
 
-        {/* 5. Profile (Amber-Gold for Admin vs Emerald for Regular Donor) */}
+        {/* 5. Profile */}
         <button
           type="button"
           onClick={() => setActiveTab('profile')}
-          className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-all duration-200 ${
-            isAdmin
-              ? activeTab === 'profile'
-                ? 'bg-[#d97706] border-[#b45309] text-white font-bold shadow-sm'
-                : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-[#d97706] hover:border-[#b45309] hover:text-white font-semibold'
-              : activeTab === 'profile'
-                ? 'bg-[#059669] border-[#047857] text-white font-bold shadow-sm'
-                : 'bg-slate-50/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#059669] hover:border-[#047857] hover:text-white font-semibold'
+          className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-colors ${
+            activeTab === 'profile'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/80 text-[#b91c1c] dark:text-rose-300 font-bold'
+              : 'bg-transparent border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-semibold'
           }`}
         >
           {isAdmin ? (
-            <ShieldCheck className="w-4.5 h-4.5 stroke-[2.2]" />
+            <ShieldCheck className="w-4.5 h-4.5 stroke-[2.2] text-amber-600 dark:text-amber-400" />
           ) : (
             <User className="w-4.5 h-4.5 stroke-[2.2]" />
           )}

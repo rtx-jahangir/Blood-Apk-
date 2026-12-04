@@ -11,6 +11,7 @@ import {
   Sparkles,
   Download,
   X,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface DonorBadgesViewProps {
@@ -260,18 +261,27 @@ export const DonorBadgesView: React.FC<DonorBadgesViewProps> = ({ lang }) => {
       {/* Badge Detail Modal */}
       {selectedBadge && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
           onClick={() => setSelectedBadge(null)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#1e293b] p-6 shadow-2xl border border-slate-300 dark:border-slate-700 transition-all text-center space-y-4"
+            className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#1e293b] p-6 shadow-2xl border border-slate-200 dark:border-slate-700 transition-all text-center space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setSelectedBadge(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="min-h-[34px] px-2.5 py-1 rounded-xl btn-surface text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedBadge(null)}
+                aria-label="Close"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

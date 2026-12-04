@@ -2678,8 +2678,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 {scamReports.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-500">
                     {lang === 'bn'
-                      ? '✓ কোনো অমীমাংসিত প্রতারণার রিপোর্ট নেই।'
-                      : '✓ Zero pending scam reports.'}
+                      ? '✓ কোনো অমীমাংসিত প্রতারণা বা ভুয়া প্রোফাইল রিপোর্ট নেই।'
+                      : '✓ Zero pending abuse or scam reports.'}
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -2688,10 +2688,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         key={rep.id}
                         className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                       >
-                        <div className="space-y-0.5">
-                          <div className="font-bold text-slate-900 dark:text-white">
-                            {rep.suspectName} ·{' '}
-                            <span className="font-mono">{rep.suspectPhone}</span> ·{' '}
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                            <span>{rep.suspectName}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono">{rep.suspectPhone}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-amber-700 dark:text-amber-400">
+                              {rep.targetType || 'DONOR'} / {rep.category || 'SCAM'}
+                            </span>
+                            <span aria-hidden="true">·</span>
                             <span className="text-rose-600 dark:text-rose-400">{rep.status}</span>
                           </div>
                           <p className="text-slate-600 dark:text-slate-300">{rep.reason}</p>
@@ -2699,33 +2705,58 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             Reported by {rep.reporterName} · {rep.createdAtLabel}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-2 flex-wrap shrink-0">
                           <button
                             type="button"
                             onClick={() => {
-                              adminUpdateScamReportStatusInFirestore(rep.id, 'BLOCKED')
-                                .then(() => showTempToast('✓ প্রতারক ব্লকলিস্টে যুক্ত হয়েছে'))
-                                .catch(() => {});
+                              adminUpdateScamReportStatusInFirestore(rep.id, 'BLOCKED', true)
+                                .then(() =>
+                                  showTempToast(
+                                    lang === 'bn'
+                                      ? '✓ রিপোর্টকৃত প্রোফাইল/আবেদন বন্ধ ও ব্লকলিস্ট করা হয়েছে'
+                                      : '✓ Target blocked & hidden'
+                                  )
+                                )
+                                .catch((err: any) =>
+                                  showTempToast(err?.message || 'Moderation failed')
+                                );
                             }}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold cursor-pointer whitespace-nowrap"
+                          >
+                            {lang === 'bn' ? 'ব্লক ও হাইড' : 'Block & Hide'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              adminUpdateScamReportStatusInFirestore(rep.id, 'BLOCKED', false)
+                                .then(() => showTempToast('✓ প্রতারক ব্লকলিস্টে যুক্ত হয়েছে'))
+                                .catch((err: any) =>
+                                  showTempToast(err?.message || 'Action failed')
+                                );
+                            }}
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer whitespace-nowrap"
                           >
                             {lang === 'bn' ? 'ব্লক করুন' : 'Block'}
                           </button>
                           <button
                             type="button"
                             onClick={() => {
-                              adminUpdateScamReportStatusInFirestore(rep.id, 'DISMISSED')
+                              adminUpdateScamReportStatusInFirestore(rep.id, 'DISMISSED', false)
                                 .then(() => showTempToast('✓ রিপোর্ট নিষ্পত্তি হয়েছে'))
-                                .catch(() => {});
+                                .catch((err: any) =>
+                                  showTempToast(err?.message || 'Dismiss failed')
+                                );
                             }}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold cursor-pointer whitespace-nowrap"
                           >
                             {lang === 'bn' ? 'বাতিল' : 'Dismiss'}
                           </button>
                           <button
                             type="button"
                             onClick={() => {
-                              adminDeleteScamReportInFirestore(rep.id).catch(() => {});
+                              adminDeleteScamReportInFirestore(rep.id).catch((err: any) =>
+                                showTempToast(err?.message || 'Delete failed')
+                              );
                             }}
                             className="min-h-[36px] min-w-[36px] rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer"
                             title="Delete"

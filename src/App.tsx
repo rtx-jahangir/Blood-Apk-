@@ -32,6 +32,7 @@ import { RequestBloodWizard } from './components/donor/RequestBloodWizard';
 import { AuthModuleModal } from './components/auth/AuthModuleModal';
 import { PwaInstallPrompt } from './components/ecosystem/PwaInstallPrompt';
 import { AppUpdateBannerModal } from './components/ecosystem/AppUpdateBannerModal';
+import { FloatingChatWidget } from './components/donor/FloatingChatWidget';
 import { BrandLogo } from './components/BrandLogo';
 import {
   isStandaloneAdminUrl,
@@ -39,8 +40,17 @@ import {
   navigateToPublicUserApp,
   PORTAL_ROUTE_EVENT,
 } from './utils/adminRoute';
-import { ArrowUpRight, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Home as HomeIcon, Sun, Moon } from 'lucide-react';
 import { markRuntimeVerifiedAdminUid } from './utils/securityShield';
+import {
+  NavViewState,
+  ROOT_NAV_STATE,
+  isSameNavState,
+  pushNavHistory,
+  popNavHistory,
+  canNavigateBack,
+  getNavStateLabel,
+} from './utils/navigationHistory';
 import {
   canDonorGiveToPatient,
   playEmergencySosChime,
@@ -160,6 +170,11 @@ const EmergencyCareSuiteModal = lazy(() =>
 const PdfExactShowcase = lazy(() =>
   import('./components/showcase/PdfExactShowcase').then((m) => ({ default: m.PdfExactShowcase }))
 );
+const PrivacyPolicyModal = lazy(() =>
+  import('./components/ecosystem/PrivacyPolicyModal').then((m) => ({
+    default: m.PrivacyPolicyModal,
+  }))
+);
 
 function ViewFallback({ lang }: { lang: Language }) {
   return (
@@ -201,12 +216,21 @@ export default function App() {
 
   // View Mode: 'app' (Native responsive web/APK view) or 'deck' (8-Slide PDF Presentation)
   const [viewMode, setViewMode] = useState<'app' | 'deck'>('app');
+  const viewModeRef = React.useRef<'app' | 'deck'>('app');
+  viewModeRef.current = viewMode;
 
-  // Active navigation tab & dynamic unread chat badge
+  // Active navigation tab, step-by-step navigation history stack & dynamic unread chat badge
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const activeTabRef = React.useRef<ActiveTab>('home');
   activeTabRef.current = activeTab;
+  const [navHistory, setNavHistory] = useState<NavViewState[]>([]);
+  const navHistoryRef = React.useRef<NavViewState[]>([]);
+  navHistoryRef.current = navHistory;
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+  const [isFloatingChatOpen, setIsFloatingChatOpen] = useState<boolean>(false);
+  const isFloatingChatOpenRef = React.useRef<boolean>(false);
+  isFloatingChatOpenRef.current = isFloatingChatOpen;
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
   const [appShareToast, setAppShareToast] = useState<string | null>(null);
 
   // Track active Cloud Firestore IDs so additions, edits, AND deletions sync automatically
@@ -233,17 +257,33 @@ export default function App() {
     };
   }, []);
 
-  // Scroll naturally to top when changing tabs on mobile/desktop
+  // Push onto navigation stack and scroll cleanly to top when changing tabs
   const handleSelectTab = useCallback((tab: ActiveTab) => {
     if (tab === 'admin') {
       navigateToStandaloneAdmin();
       return;
     }
-    setActiveTab(tab);
-    setViewMode('app');
     if (tab === 'chat') {
       setUnreadChatCount(0);
     }
+    const currentState: NavViewState = { tab: activeTabRef.current, viewMode: viewModeRef.current };
+    const nextState: NavViewState = { tab, viewMode: 'app' };
+
+    if (!isSameNavState(currentState, nextState)) {
+      if (tab === 'home') {
+        setNavHistory([]);
+      } else {
+        setNavHistory((prev) => pushNavHistory(prev, currentState, nextState));
+        try {
+          if (typeof window !== 'undefined' && !isStandaloneAdminUrl()) {
+            window.history.pushState({ bsNav: true, tab }, '');
+          }
+        } catch {}
+      }
+    }
+
+    setActiveTab(tab);
+    setViewMode('app');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
@@ -804,7 +844,7 @@ export default function App() {
             if (seenChatMsgIdsRef.current.size > 300) {
               seenChatMsgIdsRef.current = new Set(currentIds);
             }
-            if (freshIncoming > 0 && activeTabRef.current !== 'chat') {
+            if (freshIncoming > 0 && activeTabRef.current !== 'chat' && !isFloatingChatOpenRef.current) {
               setUnreadChatCount((prev) => prev + freshIncoming);
             }
           });
@@ -895,45 +935,143 @@ export default function App() {
     };
   }, []);
 
-  // Native Capacitor Android APK Hardware Back-Button Navigation
-  useEffect(() => {
-    const cleanupBack = registerAndroidHardwareBackButton(() => {
-      if (isSOSWizardOpen) {
-        setIsSOSWizardOpen(false);
-        return true;
-      }
-      if (isRegisterModalOpen) {
-        setIsRegisterModalOpen(false);
-        return true;
-      }
-      if (isAuthModalOpen) {
-        setIsAuthModalOpen(false);
-        return true;
-      }
-      if (selectedDonorForPhone) {
-        setSelectedDonorForPhone(null);
-        return true;
-      }
-      if (careSuiteTab) {
-        setCareSuiteTab(null);
-        return true;
-      }
-      if (activeTabRef.current !== 'home') {
-        setActiveTab('home');
-        return true;
-      }
-      return false;
-    });
-    return () => {
-      cleanupBack();
-    };
+  const closeTopModalIfOpen = useCallback((): boolean => {
+    if (isFloatingChatOpen) {
+      setIsFloatingChatOpen(false);
+      return true;
+    }
+    if (isPrivacyModalOpen) {
+      setIsPrivacyModalOpen(false);
+      return true;
+    }
+    if (isSOSWizardOpen) {
+      setIsSOSWizardOpen(false);
+      return true;
+    }
+    if (isRegisterModalOpen) {
+      setIsRegisterModalOpen(false);
+      return true;
+    }
+    if (isAuthModalOpen) {
+      setIsAuthModalOpen(false);
+      return true;
+    }
+    if (isPhoneModalOpen || selectedDonorForPhone) {
+      setIsPhoneModalOpen(false);
+      setSelectedDonorForPhone(null);
+      return true;
+    }
+    if (isFamilyModalOpen) {
+      setIsFamilyModalOpen(false);
+      return true;
+    }
+    if (isDirectoryModalOpen) {
+      setIsDirectoryModalOpen(false);
+      return true;
+    }
+    if (isPosterModalOpen) {
+      setIsPosterModalOpen(false);
+      return true;
+    }
+    if (isThalassemiaModalOpen) {
+      setIsThalassemiaModalOpen(false);
+      return true;
+    }
+    if (isPlayStoreModalOpen) {
+      setIsPlayStoreModalOpen(false);
+      return true;
+    }
+    if (careSuiteTab !== null) {
+      setCareSuiteTab(null);
+      return true;
+    }
+    return false;
   }, [
+    isFloatingChatOpen,
+    isPrivacyModalOpen,
     isSOSWizardOpen,
     isRegisterModalOpen,
     isAuthModalOpen,
+    isPhoneModalOpen,
     selectedDonorForPhone,
+    isFamilyModalOpen,
+    isDirectoryModalOpen,
+    isPosterModalOpen,
+    isThalassemiaModalOpen,
+    isPlayStoreModalOpen,
     careSuiteTab,
   ]);
+
+  const handleGoBack = useCallback((): boolean => {
+    if (closeTopModalIfOpen()) {
+      return true;
+    }
+    const currentState: NavViewState = { tab: activeTabRef.current, viewMode: viewModeRef.current };
+    if (!canNavigateBack(navHistoryRef.current, currentState)) {
+      return false;
+    }
+    const { previous, remaining } = popNavHistory(navHistoryRef.current);
+    setNavHistory(remaining);
+    setActiveTab(previous.tab);
+    setViewMode(previous.viewMode);
+    if (previous.tab === 'chat') {
+      setUnreadChatCount(0);
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+    return true;
+  }, [closeTopModalIfOpen]);
+
+  const handleGoHome = useCallback(() => {
+    setNavHistory([]);
+    setActiveTab(ROOT_NAV_STATE.tab);
+    setViewMode(ROOT_NAV_STATE.viewMode);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }, []);
+
+  // Global Escape key handler to close topmost modal cleanly
+  useEffect(() => {
+    const handleEscapeKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        closeTopModalIfOpen();
+      }
+    };
+    window.addEventListener('keydown', handleEscapeKey);
+    return () => window.removeEventListener('keydown', handleEscapeKey);
+  }, [closeTopModalIfOpen]);
+
+  // Sync browser Back button with in-app navigation history on public user routes
+  useEffect(() => {
+    const handleBrowserPopState = () => {
+      if (isStandaloneAdminUrl()) return;
+      if (closeTopModalIfOpen()) {
+        return;
+      }
+      const currentState: NavViewState = { tab: activeTabRef.current, viewMode: viewModeRef.current };
+      if (canNavigateBack(navHistoryRef.current, currentState)) {
+        const { previous, remaining } = popNavHistory(navHistoryRef.current);
+        setNavHistory(remaining);
+        setActiveTab(previous.tab);
+        setViewMode(previous.viewMode);
+        if (previous.tab === 'chat') {
+          setUnreadChatCount(0);
+        }
+      }
+    };
+    window.addEventListener('popstate', handleBrowserPopState);
+    return () => window.removeEventListener('popstate', handleBrowserPopState);
+  }, [closeTopModalIfOpen]);
+
+  // Native Capacitor Android APK Hardware Back-Button Navigation
+  useEffect(() => {
+    const cleanupBack = registerAndroidHardwareBackButton(() => handleGoBack());
+    return () => {
+      cleanupBack();
+    };
+  }, [handleGoBack]);
 
   // PWA / APK Home-Screen Shortcut & Shared Deep-Link Handler (?action=sos|search|chat|care&group=O-)
   useEffect(() => {
@@ -969,6 +1107,7 @@ export default function App() {
           setActiveTab('search');
         } else if (safeAction === 'chat') {
           setActiveTab('chat');
+          setUnreadChatCount(0);
         } else if (safeAction === 'care') {
           setCareSuiteTab('maternity');
         }
@@ -1736,6 +1875,13 @@ export default function App() {
     );
   }
 
+  const currentNavState: NavViewState = { tab: activeTab, viewMode };
+  const isBackAvailable = canNavigateBack(navHistory, currentNavState);
+  const previousNavTarget =
+    navHistory.length > 0 ? navHistory[navHistory.length - 1] : ROOT_NAV_STATE;
+  const previousNavLabel = getNavStateLabel(previousNavTarget, lang);
+  const currentNavLabel = getNavStateLabel(currentNavState, lang);
+
   return (
     <div
       className={`min-h-dvh w-full max-w-[100vw] overflow-x-clip flex flex-col transition-colors duration-200 bg-app-canvas ${
@@ -1756,7 +1902,7 @@ export default function App() {
         onOpenFamilyModal={() => setIsFamilyModalOpen(true)}
         onOpenPlayStoreModal={() => setIsPlayStoreModalOpen(true)}
         isDeckMode={viewMode === 'deck'}
-        onExitDeckMode={() => setViewMode('app')}
+        onExitDeckMode={() => handleGoBack()}
         liveUserLabel={liveUserLabel}
         userRole={isVerifiedCurrentAdmin ? 'ADMIN' : 'USER'}
         onSignOut={() => {
@@ -1770,11 +1916,41 @@ export default function App() {
         onToggleSosSound={toggleSosSound}
         ecoMode={ecoMode}
         setEcoMode={setEcoMode}
+        canGoBack={isBackAvailable}
+        onGoBack={handleGoBack}
+        backTargetLabel={previousNavLabel}
+        onOpenChatWidget={() => handleSelectTab('chat')}
+        onOpenPrivacyPolicy={() => setIsPrivacyModalOpen(true)}
       />
 
       {/* 2. Native Window-Scrolling App Body */}
       {viewMode === 'deck' ? (
         <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-16">
+          <div className="mb-4 px-3.5 py-2.5 rounded-2xl surface-card flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={handleGoBack}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl btn-soft-rose text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {lang === 'bn' ? `ফিরে যান (${previousNavLabel})` : `Back to ${previousNavLabel}`}
+                </span>
+              </button>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">
+                / {currentNavLabel}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleGoHome}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl btn-surface text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <HomeIcon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span>{lang === 'bn' ? 'হোম' : 'Home'}</span>
+            </button>
+          </div>
           <Suspense fallback={<ViewFallback lang={lang} />}>
             <PdfExactShowcase
               lang={lang}
@@ -1789,6 +1965,43 @@ export default function App() {
             activeTab === 'chat' ? 'pt-3 pb-24 lg:pb-10' : 'pt-4 sm:pt-5 pb-24 lg:pb-12'
           }`}
         >
+          {/* Universal Back & Breadcrumb Bar on Every Non-Home Option (Desktop + Mobile) */}
+          {isBackAvailable && (
+            <div
+              aria-label={lang === 'bn' ? 'নেভিগেশন ফিরে যাওয়া বার' : 'Navigation Back Bar'}
+              className="mb-3.5 px-3 sm:px-4 py-2 rounded-2xl surface-card flex items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={handleGoBack}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl btn-soft-rose text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {lang === 'bn'
+                      ? `ফিরে যান · ${previousNavLabel}`
+                      : `Back to ${previousNavLabel}`}
+                  </span>
+                </button>
+                <span className="hidden sm:inline text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                  / {currentNavLabel}
+                </span>
+              </div>
+
+              {navHistory.length > 0 && previousNavTarget.tab !== 'home' && (
+                <button
+                  type="button"
+                  onClick={handleGoHome}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl btn-surface text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <HomeIcon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <span>{lang === 'bn' ? 'হোম' : 'Home'}</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Explicit Development Mode OTP Sandbox Indicator (Phase 2 Requirement) */}
           {!liveFirebaseUser && devOtpSession && (
             <div className="mb-3.5 px-3.5 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100 text-xs flex flex-wrap items-center justify-between gap-2 text-left">
@@ -1817,26 +2030,26 @@ export default function App() {
             </div>
           )}
 
-          {/* Quick Share Toast */}
+          {/* Quick Share Toast — Soft Pastel Emerald */}
           {appShareToast && (
-            <div className="mb-3 p-3 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm text-left">
+            <div className="mb-3 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-xs font-bold shadow-xs text-left">
               {appShareToast}
             </div>
           )}
 
-          {/* Actionable Concurrent Donor Emergency Alert Inbox Banner */}
+          {/* Actionable Concurrent Donor Emergency Alert Inbox Banner — Soft Pastel Rose */}
           {incomingDonorAlerts.slice(0, 1).map((alertItem) => (
             <div
               key={alertItem.id}
-              className="mb-3.5 p-3.5 rounded-2xl bg-rose-700 text-white shadow-sm flex flex-wrap items-center justify-between gap-2.5 text-left"
+              className="mb-3.5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-slate-900 dark:text-white shadow-xs flex flex-wrap items-center justify-between gap-2.5 text-left"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold text-rose-100">
+                <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
                   {lang === 'bn'
                     ? `জরুরি রক্তের আহ্বান (${alertItem.bloodGroup}) · ${alertItem.district}`
                     : `Direct Donor Alert (${alertItem.bloodGroup}) · ${alertItem.district}`}
                 </div>
-                <div className="text-xs sm:text-sm font-bold truncate mt-0.5">
+                <div className="text-xs sm:text-sm font-bold truncate mt-0.5 text-slate-900 dark:text-white">
                   {alertItem.hospitalName}
                   {alertItem.seekerCallbackPhone
                     ? ` · ${alertItem.seekerCallbackPhone}`
@@ -1882,7 +2095,7 @@ export default function App() {
                     );
                     window.setTimeout(() => setAppShareToast(null), 3500);
                   }}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white text-rose-700 font-bold text-xs cursor-pointer whitespace-nowrap"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl btn-crimson font-bold text-xs cursor-pointer whitespace-nowrap"
                 >
                   {lang === 'bn' ? 'আমি রক্ত দিতে আসছি' : 'I Can Donate'}
                 </button>
@@ -1897,7 +2110,7 @@ export default function App() {
                       prev.filter((x) => x.id !== alertItem.id)
                     );
                   }}
-                  className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-black/25 hover:bg-black/35 text-white font-semibold text-xs cursor-pointer whitespace-nowrap"
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-xl btn-surface font-semibold text-xs cursor-pointer whitespace-nowrap"
                 >
                   {lang === 'bn' ? 'এখন সম্ভব নয়' : 'Unavailable'}
                 </button>
@@ -1905,16 +2118,16 @@ export default function App() {
             </div>
           ))}
 
-          {/* Live Incoming Compatible SOS Radar Banner */}
+          {/* Live Incoming Compatible SOS Radar Banner — Soft Pastel Rose */}
           {liveSosBannerReq && (
-            <div className="mb-3.5 p-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 text-white shadow-md flex flex-wrap items-center justify-between gap-2.5 text-left">
+            <div className="mb-3.5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-slate-900 dark:text-white shadow-xs flex flex-wrap items-center justify-between gap-2.5 text-left">
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-black uppercase tracking-wider text-amber-200">
+                <div className="text-[11px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
                   {lang === 'bn'
                     ? `🚨 লাইভ জরুরি SOS অ্যালার্ট · ${liveSosBannerReq.bloodGroup} রক্ত প্রয়োজন`
                     : `🚨 LIVE EMERGENCY SOS · ${liveSosBannerReq.bloodGroup} NEEDED`}
                 </div>
-                <div className="text-xs sm:text-sm font-bold truncate mt-0.5">
+                <div className="text-xs sm:text-sm font-bold truncate mt-0.5 text-slate-900 dark:text-white">
                   {liveSosBannerReq.hospitalName} ({liveSosBannerReq.district}) —{' '}
                   {Math.max(1, liveSosBannerReq.unitsNeeded - liveSosBannerReq.unitsCollected)}{' '}
                   {lang === 'bn' ? 'ব্যাগ' : 'bag(s)'}
@@ -1929,14 +2142,14 @@ export default function App() {
                     setPendingRespondRequest(targetReq);
                     handleSelectTab('requests');
                   }}
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white text-rose-700 font-black text-xs cursor-pointer"
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl btn-crimson font-black text-xs cursor-pointer"
                 >
                   {lang === 'bn' ? 'এখনই সাড়া দিন →' : 'Respond Now →'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setLiveSosBannerReq(null)}
-                  className="min-h-[36px] min-w-[36px] rounded-xl bg-black/20 hover:bg-black/30 text-white font-bold text-xs cursor-pointer"
+                  className="min-h-[36px] min-w-[36px] rounded-xl btn-surface font-bold text-xs cursor-pointer"
                   aria-label="Close SOS Banner"
                 >
                   ✕
@@ -1945,7 +2158,7 @@ export default function App() {
             </div>
           )}
 
-          {/* Live Owner Megaphone Global Broadcast Banner */}
+          {/* Live Owner Megaphone Global Broadcast Banner — Softened Light Washes */}
           {activeAnnouncements
             .filter((a) => !dismissedAnnouncementIds.includes(a.id))
             .slice(0, 1)
@@ -1954,14 +2167,22 @@ export default function App() {
                 key={ann.id}
                 className={`mb-3.5 p-3.5 rounded-2xl border shadow-xs flex items-start justify-between gap-2.5 text-left ${
                   ann.urgency === 'CRITICAL'
-                    ? 'bg-rose-950 text-white border-rose-500/50'
+                    ? 'bg-rose-50 dark:bg-rose-950/60 text-slate-900 dark:text-white border-rose-200 dark:border-rose-700'
                     : ann.urgency === 'CAMPAIGN'
-                      ? 'bg-emerald-950 text-white border-emerald-500/50'
-                      : 'bg-slate-900 text-white border-slate-700'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-slate-900 dark:text-white border-emerald-200 dark:border-emerald-700'
+                      : 'bg-sky-50 dark:bg-slate-900 text-slate-900 dark:text-white border-sky-200 dark:border-slate-700'
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  <div
+                    className={`text-[10px] font-black uppercase tracking-wider ${
+                      ann.urgency === 'CRITICAL'
+                        ? 'text-rose-700 dark:text-rose-300'
+                        : ann.urgency === 'CAMPAIGN'
+                          ? 'text-emerald-700 dark:text-emerald-300'
+                          : 'text-sky-700 dark:text-amber-300'
+                    }`}
+                  >
                     {ann.title ||
                       (ann.urgency === 'CRITICAL'
                         ? lang === 'bn'
@@ -1982,7 +2203,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setDismissedAnnouncementIds((prev) => [...prev, ann.id])}
-                  className="min-h-[32px] min-w-[32px] rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer shrink-0"
+                  className="min-h-[32px] min-w-[32px] rounded-lg btn-surface text-xs font-bold cursor-pointer shrink-0"
                   aria-label="Dismiss announcement"
                 >
                   ✕
@@ -2010,6 +2231,8 @@ export default function App() {
               onOpenThalassemia={() => setIsThalassemiaModalOpen(true)}
               onOpenPlayStore={() => setIsPlayStoreModalOpen(true)}
               onOpenCareSuite={(tab) => setCareSuiteTab(tab || 'maternity')}
+              onOpenChatWidget={() => handleSelectTab('chat')}
+              onOpenPrivacyPolicy={() => setIsPrivacyModalOpen(true)}
             />
           )}
 
@@ -2279,6 +2502,31 @@ export default function App() {
             }}
           />
         </Suspense>
+      )}
+
+      {isPrivacyModalOpen && (
+        <Suspense fallback={null}>
+          <PrivacyPolicyModal
+            isOpen={isPrivacyModalOpen}
+            onClose={() => setIsPrivacyModalOpen(false)}
+            lang={lang}
+          />
+        </Suspense>
+      )}
+
+      {viewMode === 'app' && activeTab !== 'chat' && (
+        <FloatingChatWidget
+          lang={lang}
+          donors={donors}
+          isOpen={isFloatingChatOpen}
+          onOpen={() => handleSelectTab('chat')}
+          onClose={() => setIsFloatingChatOpen(false)}
+          unreadCount={unreadChatCount}
+          activeDonor={activeDonorForChat}
+          onClearActiveDonor={() => setActiveDonorForChat(null)}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          onOpenRegister={() => openRegisterWithRole('USER')}
+        />
       )}
 
       <AppUpdateBannerModal lang={lang} />

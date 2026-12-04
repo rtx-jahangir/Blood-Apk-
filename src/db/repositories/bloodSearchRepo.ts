@@ -525,7 +525,7 @@ export async function upsertUserAndDonorProfileTx(
   };
 
   const safeFacebookUrl = sanitizeDbFacebookUrl(input.facebookProfileUrl);
-  const smartId = `BS-${district.slice(0, 3).toUpperCase().replace(/[^A-Z]/g, 'B')}-${hashIdentifier(input.targetUid).slice(0, 8).toUpperCase()}`;
+  const baseSmartId = `BS-${district.slice(0, 3).toUpperCase().replace(/[^A-Z]/g, 'B')}-${hashIdentifier(input.targetUid).slice(0, 8).toUpperCase()}`;
 
   let parsedLastDon: Date | null = null;
   let parsedNextEligible: Date | null = null;
@@ -549,20 +549,52 @@ export async function upsertUserAndDonorProfileTx(
         ? 'OFFLINE'
         : 'AVAILABLE';
 
+  const cleanUpazila = input.upazila
+    ? assertCleanText(String(input.upazila).slice(0, 100), 'upazila', 100, 1)
+    : null;
+  const cleanBio = input.bio
+    ? assertCleanText(String(input.bio).slice(0, 500), 'bio', 500, 1)
+    : null;
+
   return db.transaction(async (tx) => {
     const now = new Date();
 
     const userArea = area.slice(0, 160);
     const safeTotalDonations =
       input.totalDonations !== undefined && Number.isFinite(Number(input.totalDonations))
-        ? Math.max(0, Math.floor(Number(input.totalDonations)))
+        ? Math.min(1000, Math.max(0, Math.floor(Number(input.totalDonations))))
         : 0;
+
+    // Guard against unique index violation on users.email (uq_users_email_lower) if another uid already holds the same normalized email
+    let safeUserEmail: string | null =
+      actor.uid === input.targetUid && actor.email ? actor.email.trim().toLowerCase().slice(0, 250) : null;
+    if (safeUserEmail) {
+      const [conflictingEmailUser] = await tx
+        .select({ uid: users.uid })
+        .from(users)
+        .where(and(eq(users.email, safeUserEmail), ne(users.uid, input.targetUid)))
+        .limit(1);
+      if (conflictingEmailUser) {
+        safeUserEmail = null;
+      }
+    }
+
+    // Ensure donorSmartId cannot collide on uq_donor_profiles_smart_id
+    let smartId = baseSmartId;
+    const [conflictingSmartId] = await tx
+      .select({ userUid: donorProfiles.userUid })
+      .from(donorProfiles)
+      .where(and(eq(donorProfiles.donorSmartId, smartId), ne(donorProfiles.userUid, input.targetUid)))
+      .limit(1);
+    if (conflictingSmartId) {
+      smartId = `${baseSmartId.slice(0, 34)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    }
 
     await tx
       .insert(users)
       .values({
         uid: input.targetUid,
-        email: actor.uid === input.targetUid ? actor.email : null,
+        email: safeUserEmail,
         emailVerified: actor.uid === input.targetUid ? actor.emailVerified : false,
         displayName: publicName,
         photoUrl: safeAvatar || undefined,
@@ -581,7 +613,7 @@ export async function upsertUserAndDonorProfileTx(
           district,
           area: userArea,
           phoneHint: maskBangladeshPhone(phoneE164),
-          email: actor.uid === input.targetUid && actor.email ? actor.email : sql`${users.email}`,
+          email: safeUserEmail ? safeUserEmail : sql`${users.email}`,
           emailVerified: actor.uid === input.targetUid ? actor.emailVerified : sql`${users.emailVerified}`,
           updatedAt: now,
         },
@@ -599,7 +631,7 @@ export async function upsertUserAndDonorProfileTx(
         gender: validatedGender,
         weightKg: validatedWeightKg,
         district,
-        upazila: input.upazila ? assertCleanText(input.upazila, 'upazila', 100, 1) : null,
+        upazila: cleanUpazila,
         area,
         latitude: lat,
         longitude: lng,
@@ -614,7 +646,7 @@ export async function upsertUserAndDonorProfileTx(
         maskedPhoneHint: maskBangladeshPhone(phoneE164),
         hasWhatsapp: Boolean(whatsappE164),
         hasFacebook: Boolean(safeFacebookUrl),
-        bio: input.bio ? assertCleanText(input.bio, 'bio', 500, 1) : null,
+        bio: cleanBio,
         lastAvailabilityConfirmedAt: now,
         updatedAt: now,
       })
@@ -628,7 +660,7 @@ export async function upsertUserAndDonorProfileTx(
           gender: validatedGender,
           weightKg: validatedWeightKg,
           district,
-          upazila: input.upazila ? assertCleanText(input.upazila, 'upazila', 100, 1) : null,
+          upazila: cleanUpazila,
           area,
           latitude: lat,
           longitude: lng,
@@ -642,7 +674,7 @@ export async function upsertUserAndDonorProfileTx(
           maskedPhoneHint: maskBangladeshPhone(phoneE164),
           hasWhatsapp: Boolean(whatsappE164),
           hasFacebook: Boolean(safeFacebookUrl),
-          bio: input.bio ? assertCleanText(input.bio, 'bio', 500, 1) : null,
+          bio: cleanBio,
           lastAvailabilityConfirmedAt: now,
           updatedAt: now,
         },
@@ -650,7 +682,7 @@ export async function upsertUserAndDonorProfileTx(
       .returning();
 
     const safeStreetAddress = input.exactStreetAddress
-      ? assertCleanText(input.exactStreetAddress, 'exactStreetAddress', 400, 1)
+      ? assertCleanText(String(input.exactStreetAddress).slice(0, 400), 'exactStreetAddress', 400, 1)
       : null;
 
     await tx
@@ -2980,10 +3012,22 @@ export async function postDirectMessageTx(
 // ============================================================================
 // REPORTS, ANNOUNCEMENTS, OTA UPDATES, GRATITUDE WALL & ADMIN GOVERNANCE
 // ============================================================================
+const VALID_REPORT_CATEGORIES = new Set([
+  'FAKE_DONOR',
+  'FAKE_REQUEST',
+  'ILLEGAL_MONEY_DEMAND',
+  'HARASSMENT',
+  'OTHER',
+]);
+
+const VALID_REPORT_TARGET_TYPES = new Set(['DONOR', 'REQUEST', 'USER', 'GENERAL']);
+
 export async function createScamReportTx(
   db: BloodSearchDatabase,
   actor: ResolvedActor,
   payload: {
+    targetType?: string | null;
+    relatedRequestId?: string | null;
     accusedUid?: string | null;
     accusedName?: string | null;
     accusedPhone?: string | null;
@@ -2992,17 +3036,56 @@ export async function createScamReportTx(
   }
 ) {
   const description = sanitizeOutputText(assertCleanText(payload.description, 'description', 1000, 5), 1000);
-  const category = payload.category ? assertCleanText(payload.category, 'category', 48, 2).toUpperCase() : 'ILLEGAL_MONEY_DEMAND';
+  const rawCategory = payload.category ? assertCleanText(payload.category, 'category', 48, 2).toUpperCase() : 'ILLEGAL_MONEY_DEMAND';
+  const category = VALID_REPORT_CATEGORIES.has(rawCategory) ? rawCategory : 'OTHER';
+  const rawTargetType = payload.targetType ? String(payload.targetType).trim().toUpperCase() : '';
+  const targetType = VALID_REPORT_TARGET_TYPES.has(rawTargetType)
+    ? rawTargetType
+    : category === 'FAKE_REQUEST'
+      ? 'REQUEST'
+      : 'DONOR';
+
+  const rawReqId = payload.relatedRequestId ? String(payload.relatedRequestId).trim() : '';
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawReqId);
 
   return db.transaction(async (tx) => {
     await ensureActorUserRowTx(tx, actor);
+
+    let safeAccusedUid: string | null = null;
+    if (payload.accusedUid) {
+      const candidateUid = String(payload.accusedUid).trim().slice(0, 128);
+      if (candidateUid) {
+        const [accusedRow] = await tx
+          .select({ uid: users.uid })
+          .from(users)
+          .where(eq(users.uid, candidateUid))
+          .limit(1);
+        if (accusedRow) {
+          safeAccusedUid = accusedRow.uid;
+        }
+      }
+    }
+
+    let safeRelatedRequestId: string | null = null;
+    if (isUuid) {
+      const [reqRow] = await tx
+        .select({ id: bloodRequests.id })
+        .from(bloodRequests)
+        .where(eq(bloodRequests.id, rawReqId))
+        .limit(1);
+      if (reqRow) {
+        safeRelatedRequestId = reqRow.id;
+      }
+    }
 
     const [created] = await tx
       .insert(reports)
       .values({
         reporterUid: actor.uid,
         reporterName: actor.displayName || actor.email?.split('@')[0] || 'Member',
-        accusedUid: payload.accusedUid || null,
+        targetType,
+        relatedRequestId: safeRelatedRequestId,
+        accusedUid: safeAccusedUid,
         accusedName: payload.accusedName ? sanitizeOutputText(payload.accusedName, 140) : null,
         accusedPhoneHash: payload.accusedPhone ? hashIdentifier(payload.accusedPhone) : null,
         category,
@@ -3019,7 +3102,7 @@ export async function createScamReportTx(
       targetEntityId: created!.id,
       outcome: 'SUCCESS',
       ipHash: actor.ipHash,
-      details: { category },
+      details: { category, targetType, hasRelatedRequestId: Boolean(safeRelatedRequestId) },
     });
 
     return created!;
@@ -3038,35 +3121,66 @@ export async function resolveScamReportAdminTx(
   actor: ResolvedActor,
   reportId: string,
   status: 'UNDER_REVIEW' | 'ACTION_TAKEN' | 'DISMISSED',
-  resolutionNote?: string
+  resolutionNote?: string,
+  moderateTarget = false
 ) {
   if (!isAdminRole(actor.role) && actor.role !== 'MODERATOR') {
     throw new DomainSecurityError(403, 'ADMIN_REQUIRED', 'Admin or Moderator role required.');
   }
-  const [updated] = await db
-    .update(reports)
-    .set({
-      status,
-      resolutionNote: resolutionNote ? sanitizeOutputText(resolutionNote, 400) : null,
-      reviewedByUid: actor.uid,
-      resolvedAt: new Date(),
-    })
-    .where(eq(reports.id, reportId))
-    .returning();
+  return db.transaction(async (tx) => {
+    await ensureActorUserRowTx(tx, actor);
 
-  if (!updated) {
-    throw new DomainSecurityError(404, 'REPORT_NOT_FOUND', 'Report not found.');
-  }
-  await writeAuditLog(db, {
-    actorUid: actor.uid,
-    actorRole: actor.role,
-    action: `SCAM_REPORT_${status}`,
-    targetEntityType: 'reports',
-    targetEntityId: reportId,
-    outcome: 'SUCCESS',
-    ipHash: actor.ipHash,
+    const [updated] = await tx
+      .update(reports)
+      .set({
+        status,
+        resolutionNote: resolutionNote ? sanitizeOutputText(resolutionNote, 400) : null,
+        reviewedByUid: actor.uid,
+        resolvedAt: new Date(),
+      })
+      .where(eq(reports.id, reportId))
+      .returning();
+
+    if (!updated) {
+      throw new DomainSecurityError(404, 'REPORT_NOT_FOUND', 'Report not found.');
+    }
+
+    if (moderateTarget && status === 'ACTION_TAKEN') {
+      if (updated.targetType === 'REQUEST' && updated.relatedRequestId) {
+        await tx
+          .update(bloodRequests)
+          .set({
+            status: 'CANCELLED',
+            resolvedByUid: actor.uid,
+            resolvedAt: new Date(),
+            resolutionReason: 'MODERATED_REPORT_ACTION_TAKEN',
+            updatedAt: new Date(),
+          })
+          .where(eq(bloodRequests.id, updated.relatedRequestId));
+      } else if (updated.accusedUid) {
+        await tx
+          .update(donorProfiles)
+          .set({
+            isAvailable: false,
+            availabilityStatus: 'OFFLINE',
+            updatedAt: new Date(),
+          })
+          .where(eq(donorProfiles.userUid, updated.accusedUid));
+      }
+    }
+
+    await writeAuditLog(tx, {
+      actorUid: actor.uid,
+      actorRole: actor.role,
+      action: `SCAM_REPORT_${status}`,
+      targetEntityType: 'reports',
+      targetEntityId: reportId,
+      outcome: 'SUCCESS',
+      ipHash: actor.ipHash,
+      details: { moderateTarget },
+    });
+    return updated;
   });
-  return updated;
 }
 
 export async function listActiveAnnouncements(
