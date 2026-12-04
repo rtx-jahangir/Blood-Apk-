@@ -418,136 +418,302 @@ export function downloadRoyalCertificatePng(params: {
   );
 }
 
+function loadCanvasImageSafe(url: string, timeoutMs = 2500): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    if (!url || typeof Image === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    if (!url.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    const timer = window.setTimeout(() => {
+      resolve(null);
+    }, timeoutMs);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
 /**
- * Generates and downloads a 1080x680 Smart Donor PVC Digital ID Card PNG.
+ * Generates and downloads a 1080x680 Smart Donor PVC Digital ID Card PNG
+ * featuring the donor's own portrait photo, signature, ID info, and gold EMV chip.
  */
-export function downloadSmartDonorIdCardPng(params: {
+export async function downloadSmartDonorIdCardPng(params: {
   donorName: string;
   bloodGroup: string;
   idCardNumber: string;
   phone: string;
   district: string;
+  fullAddress?: string;
+  avatarUrl?: string;
+  ageText?: string;
+  genderText?: string;
+  weightKg?: number;
   totalDonations: number;
   isAvailable: boolean;
-}): void {
+}): Promise<void> {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 680;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Card Dark Slate + Crimson Header
-  ctx.fillStyle = '#0f172a';
+  // 1. Pearl-Mint Smart Card Surface
+  const cardBg = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  cardBg.addColorStop(0, '#fcfdfc');
+  cardBg.addColorStop(0.55, '#edf7f2');
+  cardBg.addColorStop(1, '#f3f7fb');
+  ctx.fillStyle = cardBg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  const headerGrad = ctx.createLinearGradient(0, 0, canvas.width, 170);
-  headerGrad.addColorStop(0, '#be123c');
-  headerGrad.addColorStop(1, '#e11d48');
-  ctx.fillStyle = headerGrad;
-  ctx.fillRect(0, 0, canvas.width, 165);
+  // Subtle Bangladesh-inspired Soft Rose & Mint Security Watermark
+  ctx.save();
+  ctx.fillStyle = 'rgba(253, 164, 175, 0.25)';
+  ctx.beginPath();
+  ctx.arc(640, 375, 148, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(134, 239, 172, 0.17)';
+  ctx.beginPath();
+  ctx.ellipse(800, 375, 240, 185, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(16, 185, 129, 0.18)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 520);
+  ctx.quadraticCurveTo(320, 445, 620, 515);
+  ctx.quadraticCurveTo(860, 560, 1080, 495);
+  ctx.stroke();
+  ctx.restore();
+
+  // 2. Top Official Header Band
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.fillRect(0, 0, canvas.width, 134);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 134);
+  ctx.lineTo(canvas.width, 134);
+  ctx.stroke();
+
+  // Left Circular Emblem
+  ctx.fillStyle = '#047857';
+  ctx.beginPath();
+  ctx.arc(78, 67, 36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = '#e11d48';
+  ctx.beginPath();
+  ctx.arc(78, 70, 16, 0, Math.PI * 2);
+  ctx.fill();
 
   // Header Brand Text
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 36px sans-serif';
-  ctx.fillText('BLOODSEARCH BANGLADESH', 48, 76);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 31px sans-serif';
+  ctx.fillText('BloodSearch Bangladesh · Volunteer Network', 132, 62, 745);
 
-  ctx.fillStyle = '#fecdd3';
-  ctx.font = 'bold 20px monospace';
-  ctx.fillText('NATIONAL SMART BLOOD DONOR IDENTITY PASS', 48, 118);
+  ctx.fillStyle = '#334155';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('SMART BLOOD DONOR IDENTITY PASS', 132, 98, 745);
 
-  // Blood Group Giant Crest on Right
+  // Blood Group Crest Box on Top Right
+  ctx.fillStyle = '#be123c';
+  ctx.fillRect(908, 26, 128, 82);
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(850, 36, 180, 180);
-  ctx.strokeStyle = '#fb7185';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(850, 36, 180, 180);
+  ctx.font = 'bold 46px sans-serif';
+  ctx.fillText(params.bloodGroup || 'O+', 972, 83);
+
+  // 3. Left Portrait Photo Frame + Signature
+  const photoX = 48;
+  const photoY = 174;
+  const photoW = 236;
+  const photoH = 290;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(photoX, photoY, photoW, photoH);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(photoX, photoY, photoW, photoH);
+
+  const loadedPortrait = params.avatarUrl
+    ? await loadCanvasImageSafe(params.avatarUrl)
+    : null;
+  if (loadedPortrait) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(photoX + 3, photoY + 3, photoW - 6, photoH - 6);
+    ctx.clip();
+    const scale = Math.max(
+      (photoW - 6) / loadedPortrait.width,
+      (photoH - 6) / loadedPortrait.height
+    );
+    const drawW = loadedPortrait.width * scale;
+    const drawH = loadedPortrait.height * scale;
+    const dx = photoX + 3 + (photoW - 6 - drawW) / 2;
+    const dy = photoY + 3 + (photoH - 6 - drawH) / 2;
+    ctx.drawImage(loadedPortrait, dx, dy, drawW, drawH);
+    ctx.restore();
+  } else {
+    // Clean Avatar Silhouette Fallback
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(photoX + 4, photoY + 4, photoW - 8, photoH - 8);
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.arc(photoX + photoW / 2, photoY + 108, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(photoX + photoW / 2, photoY + 275, 86, Math.PI, 0);
+    ctx.fill();
+  }
+
+  // Handwritten-style Donor Signature under Photo
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(photoX, photoY + photoH + 18);
+  ctx.lineTo(photoX + photoW, photoY + photoH + 18);
+  ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#e11d48';
-  ctx.font = 'bold 80px sans-serif';
-  ctx.fillText(params.bloodGroup, 940, 145);
-  ctx.fillStyle = '#475569';
-  ctx.font = 'bold 16px monospace';
-  ctx.fillText('BLOOD GROUP', 940, 192);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'italic bold 24px Georgia, serif';
+  ctx.fillText(params.donorName.slice(0, 22), photoX + photoW / 2, photoY + photoH + 50);
 
-  // Donor Details Left Column
+  // 4. Center Column: Donor Info
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 18px monospace';
-  ctx.fillText('DONOR FULL NAME', 48, 235);
+  const infoX = 326;
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 17px monospace';
+  ctx.fillText('NAME', infoX, 198);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 44px sans-serif';
-  ctx.fillText(params.donorName.slice(0, 32), 48, 288);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 40px sans-serif';
+  ctx.fillText(params.donorName.slice(0, 26), infoX, 244);
 
   const cleanCardPhone =
     params.phone && params.phone !== '01700000000' && params.phone !== '—'
       ? params.phone
       : 'Verified on App';
 
-  const fields = [
-    { label: 'SMART CARD ID', value: params.idCardNumber },
-    { label: 'DISTRICT / ZONE', value: params.district || 'Bangladesh' },
-    { label: 'CONTACT PHONE', value: cleanCardPhone },
+  const addressValue =
+    params.fullAddress && params.fullAddress.trim()
+      ? params.fullAddress.trim()
+      : params.district || 'Bangladesh';
+
+  const infoRows = [
+    { label: 'BLOOD GROUP', value: params.bloodGroup || 'O+', color: '#be123c' },
     {
       label: 'DONATION STATUS',
       value:
         params.totalDonations > 0
           ? `${params.totalDonations} Time(s) Donated`
           : params.isAvailable
-          ? 'Ready Donor'
+          ? 'Ready Volunteer Donor'
           : 'Registered Donor',
+      color: '#047857',
     },
+    { label: 'DISTRICT / ADDRESS', value: addressValue, color: '#0f172a' },
+    { label: 'MOBILE / CONTACT', value: cleanCardPhone, color: '#0f172a' },
   ];
 
-  fields.forEach((f, idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const fx = 48 + col * 390;
-    const fy = 365 + row * 110;
+  infoRows.forEach((row, idx) => {
+    const ry = 300 + idx * 62;
+    ctx.fillStyle = '#64748b';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText(row.label, infoX, ry);
 
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 16px monospace';
-    ctx.fillText(f.label, fx, fy);
-
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = row.color;
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(String(f.value).slice(0, 24), fx, fy + 38);
+    ctx.fillText(String(row.value).slice(0, 32), infoX, ry + 30);
   });
 
-  // Mini Verification Matrix on Bottom Right
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(850, 260, 180, 180);
+  // Prominent Bottom ID NO
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText('ID NO:', infoX, 566);
+
   ctx.fillStyle = '#0f172a';
-  for (let r = 0; r < 7; r++) {
-    for (let c = 0; c < 7; c++) {
-      if ((r + c * 3 + params.idCardNumber.charCodeAt(c % params.idCardNumber.length)) % 2 === 0) {
-        ctx.fillRect(868 + c * 21, 278 + r * 21, 16, 16);
+  ctx.font = 'bold 30px monospace';
+  ctx.fillText(params.idCardNumber, infoX + 74, 566);
+
+  // 5. Right Column: Gold EMV Smart Card Microchip + Mini QR Pass
+  const chipX = 876;
+  const chipY = 230;
+  const chipW = 136;
+  const chipH = 98;
+  const chipGrad = ctx.createLinearGradient(chipX, chipY, chipX + chipW, chipY + chipH);
+  chipGrad.addColorStop(0, '#fef08a');
+  chipGrad.addColorStop(0.5, '#eab308');
+  chipGrad.addColorStop(1, '#a16207');
+  ctx.fillStyle = chipGrad;
+  ctx.fillRect(chipX, chipY, chipW, chipH);
+  ctx.strokeStyle = '#854d0e';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(chipX, chipY, chipW, chipH);
+
+  // EMV Contact Pad Etching
+  ctx.strokeStyle = '#713f12';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(chipX + 44, chipY + 24, 48, 50);
+  ctx.beginPath();
+  ctx.moveTo(chipX, chipY + 34);
+  ctx.lineTo(chipX + 44, chipY + 34);
+  ctx.moveTo(chipX, chipY + 64);
+  ctx.lineTo(chipX + 44, chipY + 64);
+  ctx.moveTo(chipX + 92, chipY + 34);
+  ctx.lineTo(chipX + chipW, chipY + 34);
+  ctx.moveTo(chipX + 92, chipY + 64);
+  ctx.lineTo(chipX + chipW, chipY + 64);
+  ctx.moveTo(chipX + 68, chipY);
+  ctx.lineTo(chipX + 68, chipY + 24);
+  ctx.moveTo(chipX + 68, chipY + 74);
+  ctx.lineTo(chipX + 68, chipY + chipH);
+  ctx.stroke();
+
+  // Mini Verification Matrix Below Gold Chip
+  const qrX = 890;
+  const qrY = 398;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(qrX, qrY, 114, 114);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(qrX, qrY, 114, 114);
+  ctx.fillStyle = '#0f172a';
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      const code = params.idCardNumber.charCodeAt((r + c) % Math.max(1, params.idCardNumber.length));
+      if ((r + c * 3 + code) % 2 === 0) {
+        ctx.fillRect(qrX + 12 + c * 15, qrY + 12 + r * 15, 11, 11);
       }
     }
   }
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(866, 276, 40, 40);
-  ctx.fillRect(974, 276, 40, 40);
-  ctx.fillRect(866, 384, 40, 40);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(874, 284, 24, 24);
-  ctx.fillRect(982, 284, 24, 24);
-  ctx.fillRect(874, 392, 24, 24);
 
-  // Footer Strip
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(0, 590, canvas.width, 90);
+  // 6. Footer Strip
+  ctx.fillStyle = '#064e3b';
+  ctx.fillRect(0, 608, canvas.width, 72);
   ctx.textAlign = 'left';
-  ctx.fillStyle = params.isAvailable ? '#34d399' : '#fbbf24';
-  ctx.font = 'bold 22px sans-serif';
+  ctx.fillStyle = '#ecfdf5';
+  ctx.font = 'bold 21px sans-serif';
   ctx.fillText(
     params.isAvailable
-      ? '● STATUS: ACTIVE & ELIGIBLE FOR EMERGENCY DONATION'
-      : '● STATUS: POST-DONATION RECOVERY COOLDOWN',
+      ? 'FREE VOLUNTARY BLOOD DONOR · STATUS: ACTIVE & ELIGIBLE · HOTLINE: 999 / 16263'
+      : 'FREE VOLUNTARY BLOOD DONOR · POST-DONATION RECOVERY · HOTLINE: 999 / 16263',
     48,
-    644
+    651
   );
 
   triggerCanvasDownload(

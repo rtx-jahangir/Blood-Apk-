@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   User as UserIcon,
   Leaf,
+  CreditCard,
 } from 'lucide-react';
 
 interface MobileAppHeaderProps {
@@ -177,6 +178,12 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
       icon: MessageSquare,
       badge: unreadChatCount > 0 ? unreadChatCount : undefined,
     },
+    {
+      id: 'profile',
+      labelBn: 'স্মার্ট কার্ড',
+      labelEn: 'Smart Card',
+      icon: CreditCard,
+    },
   ];
 
   const isAdminAccount = userRole === 'ADMIN';
@@ -277,7 +284,7 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                     }
                     setActiveTab(item.id);
                   }}
-                  className={`relative min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                  className={`relative min-h-[40px] px-2.5 xl:px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                     isActive
                       ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/80 text-[#b91c1c] dark:text-rose-300'
                       : 'bg-transparent border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
@@ -495,6 +502,20 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
                     : lang === 'bn'
                       ? 'রক্তদাতা প্রোফাইল খুলুন'
                       : 'Setup Donor Profile'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('profile');
+                  setMenuOpen(false);
+                }}
+                className="min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl btn-surface text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="truncate">
+                  {lang === 'bn' ? 'স্মার্ট আইডি কার্ড দেখুন' : 'View Smart ID Card'}
                 </span>
               </button>
 

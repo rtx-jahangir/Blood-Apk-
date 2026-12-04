@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { PrivacyPolicyModal } from '../ecosystem/PrivacyPolicyModal';
 import { DonorCertificateModal } from './DonorCertificateModal';
+import { SmartDonorIdCard } from './SmartDonorIdCard';
 import {
   downloadSmartDonorIdCardPng,
   getStoredDonationLogs,
@@ -923,13 +924,18 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
     (currentUser as any)?.lastDonationType || (donationLogs[0] ? donationLogs[0].type : 'WHOLE_BLOOD');
   const recovery = calculateRecoveryCountdown(lastDate, lastType, lang);
 
-  const handleDownloadSmartIdPng = () => {
-    downloadSmartDonorIdCardPng({
+  const handleDownloadSmartIdPng = async () => {
+    await downloadSmartDonorIdCardPng({
       donorName: displayName,
       bloodGroup: displayGroup,
       idCardNumber: displayId,
-      phone: verifiedProfilePhone,
+      phone: verifiedProfilePhone || displayPhone,
       district: displayDistrict || 'Bangladesh',
+      fullAddress: displayFullAddress || displayDistrict || 'Bangladesh',
+      avatarUrl: displayAvatar,
+      ageText: displayAgeText,
+      genderText: displayGender,
+      weightKg: currentUser?.weightKg,
       totalDonations: displayDonations,
       isAvailable,
     });
@@ -941,7 +947,34 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 max-w-xl mx-auto pb-8 text-left">
+    <div className="space-y-6 max-w-2xl mx-auto pb-8 text-left">
+      {/* Personalized Bangladesh-Style Smart Blood Donor ID Card — First Fold Hero */}
+      <SmartDonorIdCard
+        lang={lang}
+        donorName={displayName}
+        bloodGroup={displayGroupLabel}
+        idCardNumber={displayId}
+        phone={verifiedProfilePhone || displayPhone}
+        district={displayDistrict || 'Bangladesh'}
+        fullAddress={displayFullAddress}
+        avatarUrl={displayAvatar}
+        ageText={displayAgeText}
+        genderText={displayGender}
+        weightKg={currentUser?.weightKg}
+        totalDonations={displayDonations}
+        isAvailable={isAvailable}
+        isVerified={Boolean(currentUser?.verifiedStatus)}
+        hasSavedProfile={hasSavedProfile}
+        onDownloadPng={handleDownloadSmartIdPng}
+        onEditPhotoOrInfo={() => {
+          if (onOpenRegister) {
+            onOpenRegister('USER');
+          } else {
+            openInlineQuickEdit();
+          }
+        }}
+      />
+
       {/* Profile Card Header — Soft Pastel Emerald for Donor / Soft Sky-Indigo for Admin */}
       <div
         className={`${

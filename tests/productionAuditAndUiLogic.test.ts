@@ -332,5 +332,30 @@ describe('Production Audit, HTTP 500 Fix, Reporting Moderation & UI Structure Su
       !floatingChatSource.includes('sm:w-[460px]'),
       'FloatingChatWidget must not render a cramped half-screen drawer'
     );
+
+    const smartCardSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/donor/SmartDonorIdCard.tsx'),
+      'utf8'
+    );
+    assert.ok(smartCardSource.includes('bsGoldChipGrad'), 'SmartDonorIdCard must include gold EMV chip SVG');
+    assert.ok(smartCardSource.includes('effectiveAvatar'), 'SmartDonorIdCard must render donor portrait photo');
+    const profileSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/donor/DonorProfileView.tsx'),
+      'utf8'
+    );
+    assert.ok(profileSource.includes('<SmartDonorIdCard'), 'DonorProfileView must render SmartDonorIdCard');
+    assert.ok(profileSource.includes('avatarUrl: displayAvatar'), 'PNG export must receive user avatarUrl');
+    assert.ok(
+      profileSource.indexOf('<SmartDonorIdCard') < profileSource.indexOf('Profile Card Header'),
+      'SmartDonorIdCard must render above the fold at the top of DonorProfileView'
+    );
+
+    const headerSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/mobile/MobileAppHeader.tsx'),
+      'utf8'
+    );
+    assert.ok(headerSource.includes('স্মার্ট কার্ড'), 'Desktop header must link directly to Smart Card');
+
+    assert.ok(homeSource.includes('স্মার্ট আইডি কার্ড'), 'Home view must link directly to Smart ID Card');
   });
 });
