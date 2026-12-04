@@ -354,8 +354,7 @@ describe('Production Audit, HTTP 500 Fix, Reporting Moderation & UI Structure Su
       path.join(ROOT_DIR, 'src/components/mobile/MobileAppHeader.tsx'),
       'utf8'
     );
-    assert.ok(headerSource.includes('স্মার্ট কার্ড'), 'Desktop header must link directly to Smart Card');
-
-    assert.ok(homeSource.includes('স্মার্ট আইডি কার্ড'), 'Home view must link directly to Smart ID Card');
+    assert.ok(!headerSource.includes('স্মার্ট কার্ড'), 'Header must not add a separate Smart Card tab');
+    assert.ok(!homeSource.includes('স্মার্ট আইডি কার্ড'), 'Home view must not add a separate Smart Card CTA');
   });
 });

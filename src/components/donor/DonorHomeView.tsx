@@ -43,7 +43,6 @@ import {
   Activity,
   FileText,
   AlertCircle,
-  CreditCard,
 } from 'lucide-react';
 import type { CareSuiteTab } from '../ecosystem/EmergencyCareSuiteModal';
 
@@ -332,17 +331,6 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                 : lang === 'bn'
                 ? 'রক্তদাতা নিবন্ধন'
                 : 'Become a Donor'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigateTab('profile')}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl btn-surface text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <CreditCard className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-            <span>
-              {lang === 'bn' ? 'স্মার্ট আইডি কার্ড' : 'Smart ID Card'}
             </span>
           </button>
         </div>
