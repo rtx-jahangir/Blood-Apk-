@@ -185,11 +185,11 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
     <header
       className={`sticky top-0 z-40 w-full border-b transition-colors ${
         ecoMode
-          ? 'bg-[#fbfcfb] dark:bg-[#090f0c] border-slate-200 dark:border-slate-800'
-          : 'bg-white/95 dark:bg-[#0b111c]/95 backdrop-blur-md border-slate-200/90 dark:border-slate-800/90 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]'
+          ? 'bg-white dark:bg-[#0e1420] border-slate-200/90 dark:border-slate-800/80 shadow-[0_1px_10px_-4px_rgba(15,23,42,0.06)]'
+          : 'bg-white/95 dark:bg-[#0e1420]/95 backdrop-blur-md border-slate-200/90 dark:border-slate-800/85 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)]'
       }`}
     >
-      <div className="h-[2px] w-full bg-rose-400/80 dark:bg-rose-500/80" />
+      <div className="h-[2.5px] w-full bg-gradient-to-r from-rose-500 via-rose-400 to-emerald-500/80" />
       <div className="max-w-7xl mx-auto h-16 px-3.5 sm:px-6 flex items-center justify-between gap-3 lg:gap-4">
         {/* Zone 1: Brand Wordmark or Universal Back Button */}
         <div className="flex items-center gap-2 min-w-0 shrink-0">
@@ -365,7 +365,7 @@ export const MobileAppHeader: React.FC<MobileAppHeaderProps> = ({
 
       {/* Streamlined, Theme-Cohesive Quick Settings Drawer */}
       {menuOpen && (
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b111c] shadow-lg">
+        <div className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0e1420] shadow-lg">
           <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-4 space-y-3">
             {/* Row 1: Essential Display & Sound Toggles */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">

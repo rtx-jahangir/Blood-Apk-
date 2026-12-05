@@ -343,10 +343,13 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
               if (onQuickSearchByGroup) onQuickSearchByGroup('ALL', 'ALL');
               else onNavigateTab('search');
             }}
-            className="p-3 rounded-2xl bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/80 hover:border-rose-200 dark:hover:border-rose-800 text-left cursor-pointer transition-colors"
+            className="p-3.5 rounded-2xl bg-white/95 dark:bg-[#192232] border border-rose-200/75 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700/60 text-left cursor-pointer transition-colors shadow-2xs"
           >
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-              {lang === 'bn' ? 'প্রস্তুত রক্তদাতা' : 'Ready Donors'}
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                {lang === 'bn' ? 'প্রস্তুত রক্তদাতা' : 'Ready Donors'}
+              </span>
+              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
             </div>
             <div className="text-xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
               {totalReadyDonors}
@@ -360,10 +363,13 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('requests')}
-            className="p-3 rounded-2xl bg-rose-50/75 dark:bg-rose-950/35 border border-rose-200/70 dark:border-rose-900/55 hover:border-rose-300 text-left cursor-pointer transition-colors"
+            className="p-3.5 rounded-2xl bg-rose-50/85 dark:bg-[#192232] border border-rose-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700/60 text-left cursor-pointer transition-colors shadow-2xs"
           >
-            <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 truncate">
-              {lang === 'bn' ? 'সক্রিয় SOS আবেদন' : 'Active SOS'}
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] font-semibold text-rose-700 dark:text-slate-400 truncate">
+                {lang === 'bn' ? 'সক্রিয় SOS আবেদন' : 'Active SOS'}
+              </span>
+              <span className="w-2 h-2 rounded-full bg-rose-600 shrink-0" />
             </div>
             <div className="text-xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
               {activeRequestsAll.length}
@@ -377,21 +383,24 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('map')}
-            className="p-3 rounded-2xl bg-sky-50/75 dark:bg-sky-950/35 border border-sky-200/70 dark:border-sky-900/55 hover:border-sky-300 text-left cursor-pointer transition-colors"
+            className="p-3.5 rounded-2xl bg-sky-50/85 dark:bg-[#192232] border border-sky-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-slate-700 text-left cursor-pointer transition-colors shadow-2xs"
           >
-            <div className="text-[11px] font-semibold text-sky-800 dark:text-sky-300 truncate">
-              {isLoggedIn
-                ? lang === 'bn'
-                  ? `${displayGroup} ম্যাচিং`
-                  : `${displayGroup} Matches`
-                : lang === 'bn'
-                ? '৬৪ জেলা নেটওয়ার্ক'
-                : '64-District Map'}
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] font-semibold text-sky-800 dark:text-slate-400 truncate">
+                {isLoggedIn
+                  ? lang === 'bn'
+                    ? `${displayGroup} ম্যাচিং`
+                    : `${displayGroup} Matches`
+                  : lang === 'bn'
+                  ? '৬৪ জেলা নেটওয়ার্ক'
+                  : '64-District Map'}
+              </span>
+              <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
             </div>
             <div className="text-xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
               {isLoggedIn ? compatibleRequestsForMeCount : '24/7'}
             </div>
-            <div className="text-[11px] font-bold text-sky-700 dark:text-sky-300 mt-0.5 inline-flex items-center gap-0.5">
+            <div className="text-[11px] font-bold text-sky-700 dark:text-sky-400 mt-0.5 inline-flex items-center gap-0.5">
               <span>{lang === 'bn' ? 'লাইভ ম্যাপ' : 'Open Map'}</span>
               <ChevronRight className="w-3 h-3" />
             </div>
@@ -400,10 +409,13 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('eligibility')}
-            className="p-3 rounded-2xl bg-emerald-50/75 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-900/55 hover:border-emerald-300 text-left cursor-pointer transition-colors"
+            className="p-3.5 rounded-2xl bg-emerald-50/85 dark:bg-[#192232] border border-emerald-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700/60 text-left cursor-pointer transition-colors shadow-2xs"
           >
-            <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 truncate">
-              {lang === 'bn' ? 'রক্তদানের স্ট্যাটাস' : 'Donation Status'}
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] font-semibold text-emerald-800 dark:text-slate-400 truncate">
+                {lang === 'bn' ? 'রক্তদানের স্ট্যাটাস' : 'Donation Status'}
+              </span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
             </div>
             <div className="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-1 truncate">
               {recovery.isEligible
@@ -414,7 +426,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                 ? `${recovery.remainingDays} দিন বাকি`
                 : `${recovery.remainingDays}d Left`}
             </div>
-            <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 mt-0.5 inline-flex items-center gap-0.5">
+            <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 inline-flex items-center gap-0.5">
               <span>{lang === 'bn' ? 'যোগ্যতা যাচাই' : 'Check Quiz'}</span>
               <ChevronRight className="w-3 h-3" />
             </div>
@@ -768,10 +780,10 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
               if (onQuickSearchByGroup) onQuickSearchByGroup(expressGroup, expressDistrict);
               else onNavigateTab('search');
             }}
-            className="p-4 rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-800 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
+            className="p-4 rounded-xl bg-rose-50/55 dark:bg-[#192232] border border-rose-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700/60 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
           >
             <div className="space-y-1.5">
-              <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-rose-100/90 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                 <Search className="w-4 h-4" />
               </div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
@@ -792,10 +804,10 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenSOSWizard()}
-            className="p-4 rounded-xl bg-rose-50/60 dark:bg-rose-950/25 border border-rose-200/90 dark:border-rose-900/60 hover:border-rose-400 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
+            className="p-4 rounded-xl bg-rose-50/80 dark:bg-[#192232] border border-rose-200/90 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700/60 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
           >
             <div className="space-y-1.5">
-              <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                 <Megaphone className="w-4 h-4" />
               </div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
@@ -816,10 +828,10 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenRegister('USER')}
-            className="p-4 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 hover:border-emerald-400 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
+            className="p-4 rounded-xl bg-emerald-50/70 dark:bg-[#192232] border border-emerald-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700/60 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
           >
             <div className="space-y-1.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
                 <UserPlus className="w-4 h-4" />
               </div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
@@ -840,10 +852,10 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('requests')}
-            className="p-4 rounded-xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-900/50 hover:border-sky-400 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
+            className="p-4 rounded-xl bg-sky-50/75 dark:bg-[#192232] border border-sky-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-slate-700 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-colors"
           >
             <div className="space-y-1.5">
-              <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/25 text-sky-700 dark:text-sky-400 flex items-center justify-center">
                 <Droplet className="w-4 h-4" />
               </div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
@@ -1278,7 +1290,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                   ? 'সরকারি ও ভেরিফাইড ব্লাড ব্যাংকের সরাসরি নম্বর'
                   : 'Verified government & hospital blood bank numbers',
               icon: Building2,
-              tint: 'bg-rose-50 dark:bg-rose-950/60 border-rose-200/80 dark:border-rose-900/60 text-rose-600 dark:text-rose-400',
+              tint: 'bg-rose-50 dark:bg-rose-500/15 border-rose-200/80 dark:border-rose-500/20 text-rose-600 dark:text-rose-400',
               onClick: onOpenDirectory,
             },
             {
@@ -1288,7 +1300,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                   ? 'কোন গ্রুপের মানুষ কাকে রক্ত দিতে ও নিতে পারবেন'
                   : 'Check who can safely donate to or receive from your group',
               icon: Droplet,
-              tint: 'bg-rose-50 dark:bg-rose-950/60 border-rose-200/80 dark:border-rose-900/60 text-rose-600 dark:text-rose-400',
+              tint: 'bg-rose-50 dark:bg-rose-500/15 border-rose-200/80 dark:border-rose-500/20 text-rose-600 dark:text-rose-400',
               onClick: () => onNavigateTab('compatibility'),
             },
             {
@@ -1298,7 +1310,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                   ? 'রক্তদাতা ও রোগীর স্বজনের নিরাপদ লাইভ চ্যাট'
                   : 'Consent-gated secure chat & community help',
               icon: MessageSquare,
-              tint: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/80 dark:border-emerald-900/60 text-emerald-600 dark:text-emerald-400',
+              tint: 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200/80 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400',
               onClick: () => (onOpenChatWidget ? onOpenChatWidget() : onNavigateTab('chat')),
             },
             {
@@ -1308,7 +1320,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                   ? 'নিয়মিত রক্ত সঞ্চালন ও মাসিক ডোনার সমন্বয়'
                   : 'Track transfusion schedules & regular donor matching',
               icon: HeartPulse,
-              tint: 'bg-sky-50 dark:bg-sky-950/60 border-sky-200/80 dark:border-sky-900/60 text-sky-600 dark:text-sky-400',
+              tint: 'bg-sky-50 dark:bg-sky-500/15 border-sky-200/80 dark:border-sky-500/20 text-sky-600 dark:text-sky-400',
               onClick: () => (onOpenThalassemia ? onOpenThalassemia() : onNavigateTab('eligibility')),
             },
             {
@@ -1318,7 +1330,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                   ? 'প্রসূতি জরুরি রক্ত ও অ্যাম্বুলেন্স সহায়তা'
                   : 'Maternity emergency planning & hospital coordination',
               icon: Activity,
-              tint: 'bg-amber-50 dark:bg-amber-950/60 border-amber-200/80 dark:border-amber-900/60 text-amber-600 dark:text-amber-400',
+              tint: 'bg-amber-50 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/20 text-amber-600 dark:text-amber-400',
               onClick: () => (onOpenCareSuite ? onOpenCareSuite('maternity') : onNavigateTab('badges')),
             },
             {
@@ -1328,7 +1340,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                   ? 'ফোনে অ্যাপ ইনস্টল ও অফলাইন SOS ব্যবহার'
                   : 'Install BloodSearch mobile app & APK setup',
               icon: Smartphone,
-              tint: 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200/80 dark:border-indigo-900/60 text-indigo-600 dark:text-indigo-400',
+              tint: 'bg-slate-100 dark:bg-slate-800 border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-300',
               onClick: onOpenPlayStore,
             },
           ].map((tool, idx) => {
@@ -1338,7 +1350,7 @@ const DonorHomeViewInner: React.FC<DonorHomeViewProps> = ({
                 key={idx}
                 type="button"
                 onClick={tool.onClick}
-                className="min-h-[74px] p-4 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-800 transition-colors flex items-center gap-3 text-left cursor-pointer"
+                className="min-h-[74px] p-4 rounded-xl bg-slate-50/90 dark:bg-[#192232] border border-slate-200/90 dark:border-slate-800 hover:border-rose-300 dark:hover:border-slate-600 transition-colors flex items-center gap-3 text-left cursor-pointer"
               >
                 <div
                   className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${tool.tint}`}

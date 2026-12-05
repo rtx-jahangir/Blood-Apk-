@@ -7,6 +7,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { closeNeonDatabase, ensureMainPostgresReady } from './src/db/index.ts';
+import { ensureCommunityDonorsSeeded } from './src/db/seedCommunityDonors.ts';
 import { bloodRequests, emergencyAlerts } from './src/db/schema.ts';
 import {
   DomainSecurityError,
@@ -1778,6 +1779,9 @@ if (process.env.BLOODSEARCH_SERVERLESS_MODE !== 'true') {
 
         httpServer.listen(PORT, '0.0.0.0', () => {
           console.log(`BloodSearch server listening on http://0.0.0.0:${PORT}`);
+          void ensureMainPostgresReady()
+            .then(({ db }) => (db ? ensureCommunityDonorsSeeded(db) : null))
+            .catch(() => {});
         });
       } else {
         const distPath = path.join(__dirname, 'dist');
@@ -1797,6 +1801,9 @@ if (process.env.BLOODSEARCH_SERVERLESS_MODE !== 'true') {
 
         httpServer.listen(PORT, '0.0.0.0', () => {
           console.log(`BloodSearch server listening on http://0.0.0.0:${PORT}`);
+          void ensureMainPostgresReady()
+            .then(({ db }) => (db ? ensureCommunityDonorsSeeded(db) : null))
+            .catch(() => {});
         });
       }
 

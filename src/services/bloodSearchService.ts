@@ -3018,8 +3018,14 @@ export function subscribePublicDonors(onData: (donors: Donor[]) => void): () => 
             hospitalAffiliation: String(row.bio || 'স্বেচ্ছাসেবী রক্তদাতা'),
             avatar: String(row.avatarUrl || DEFAULT_AVATAR_DATA_URI),
             reliabilityScore: Boolean(row.isVerified) ? 99 : 92,
-            lat: typeof row.approxLat === 'number' ? row.approxLat : undefined,
-            lng: typeof row.approxLng === 'number' ? row.approxLng : undefined,
+            lat:
+              typeof (row.approxLatitude ?? row.approxLat) === 'number'
+                ? Number(row.approxLatitude ?? row.approxLat)
+                : undefined,
+            lng:
+              typeof (row.approxLongitude ?? row.approxLng) === 'number'
+                ? Number(row.approxLongitude ?? row.approxLng)
+                : undefined,
           };
         });
 

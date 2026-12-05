@@ -1149,7 +1149,7 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenRegister('USER')}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl btn-sky text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl btn-soft-blue text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               <span>
@@ -1173,9 +1173,9 @@ export const DonorProfileView: React.FC<DonorProfileViewProps> = ({
             <button
               type="button"
               onClick={() => setIsCertOpen(true)}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl btn-violet text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl btn-surface text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Award className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+              <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>{lang === 'bn' ? 'সম্মাননা সনদপত্র' : 'Certificate'}</span>
             </button>
           )}

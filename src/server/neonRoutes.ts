@@ -1365,7 +1365,7 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
   router.get('/donors/:donorUid/opted-in-contact', async (req: Request, res: Response) => {
     const { db } = await ensureMainPostgresReady();
     const ipHash = extractHashedClientIp(req);
-    if (!(await enforceDistributedRateLimit(res, db, `optincontact:${ipHash}`, 20, 60_000))) return;
+    if (!(await enforceDistributedRateLimit(res, db, `optincontact:${ipHash}`, 120, 60_000))) return;
 
     const silentFrontendProbe = req.query.silent === '1';
 
@@ -1411,7 +1411,7 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
   router.get('/donors/:donorUid/contact', async (req: Request, res: Response) => {
     const { db } = await ensureMainPostgresReady();
     const ipHash = extractHashedClientIp(req);
-    if (!(await enforceDistributedRateLimit(res, db, `contactunmask:${ipHash}`, 12, 60_000))) return;
+    if (!(await enforceDistributedRateLimit(res, db, `contactunmask:${ipHash}`, 120, 60_000))) return;
 
     const silentFrontendProbe = req.query.silent === '1';
 
@@ -1431,7 +1431,7 @@ export function createNeonApiRouter(options?: NeonApiRouterOptions): Router {
 
       const actor = await requireAuthenticatedActor(req, res, db, false);
       if (!actor) return;
-      if (!(await enforceDistributedRateLimit(res, db, `contactunmask:uid:${actor.uid}`, 10, 60_000))) return;
+      if (!(await enforceDistributedRateLimit(res, db, `contactunmask:uid:${actor.uid}`, 120, 60_000))) return;
 
       const contact = await getAuthorizedDonorPrivateContactTx(
         db,

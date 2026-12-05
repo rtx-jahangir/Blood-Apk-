@@ -357,4 +357,77 @@ describe('Production Audit, HTTP 500 Fix, Reporting Moderation & UI Structure Su
     assert.ok(!headerSource.includes('স্মার্ট কার্ড'), 'Header must not add a separate Smart Card tab');
     assert.ok(!homeSource.includes('স্মার্ট আইডি কার্ড'), 'Home view must not add a separate Smart Card CTA');
   });
+
+  it('5. Validates 10 seeded community donors, Facebook links, idempotency, and opted-in contact retrieval', async () => {
+    const { COMMUNITY_DONOR_SEEDS, ensureCommunityDonorsSeeded } = await import(
+      '../src/db/seedCommunityDonors'
+    );
+    const { auditLogs: auditTable } = await import('../src/db/schema');
+
+    assert.equal(COMMUNITY_DONOR_SEEDS.length, 10, 'Expected exactly 10 seeded community donors');
+    for (const seed of COMMUNITY_DONOR_SEEDS) {
+      assert.ok(seed.uid.startsWith('usr_comm_'), `Seed UID ${seed.uid} must use usr_comm_ prefix`);
+      assert.match(seed.phoneE164, /^\+8801\d{9}$/, `Seed phone ${seed.phoneE164} must be valid BD E164`);
+      assert.ok(
+        seed.facebookProfileUrl.startsWith('https://www.facebook.com/'),
+        `Seed Facebook URL for ${seed.displayName} must be valid`
+      );
+    }
+
+    // Skips cleanly when donors are already present from earlier tests
+    const skipExisting = await ensureCommunityDonorsSeeded(db);
+    assert.equal(skipExisting.seededCount, 0);
+    assert.equal(skipExisting.skippedReason, 'DONORS_ALREADY_PRESENT');
+
+    // Force-seeds all 10 community donors and verifies opted-in contact endpoint returns Facebook & phone
+    const seeded = await ensureCommunityDonorsSeeded(db, { force: true });
+    assert.equal(seeded.seededCount, 10);
+
+    const searchRes = await apiJson('GET', '/api/v1/donors/search?limit=50');
+    assert.equal(searchRes.status, 200);
+    const returnedUids = new Set((searchRes.json.items || []).map((item: any) => item.userUid));
+    assert.ok(returnedUids.has('usr_comm_shivlu_01'));
+    assert.ok(returnedUids.has('usr_comm_sahaf_06'));
+    assert.ok(returnedUids.has('usr_comm_riad_10'));
+
+    const optInRes = await apiJson('GET', '/api/v1/donors/usr_comm_sahaf_06/opted-in-contact');
+    assert.equal(optInRes.status, 200);
+    assert.equal(optInRes.json.contact?.phoneE164, '+8801712645890');
+    assert.equal(optInRes.json.contact?.facebookProfileUrl, 'https://www.facebook.com/NobelSahaf');
+
+    // Clear donorProfiles temporarily to verify OWNER_DATABASE_WIPE_ZERO_SLATE guard
+    await db.delete(donorProfiles);
+    await db.insert(auditTable).values({
+      action: 'OWNER_DATABASE_WIPE_ZERO_SLATE',
+      targetEntityType: 'SYSTEM',
+      targetEntityId: 'wipe-test',
+    });
+    const skippedWipe = await ensureCommunityDonorsSeeded(db);
+    assert.equal(skippedWipe.seededCount, 0);
+    assert.equal(skippedWipe.skippedReason, 'RESPECTING_OWNER_WIPE');
+  });
+
+  it('6. Enforces calm obsidian Dark Mode palette without green eco backgrounds or white halo rings', () => {
+    const cssSource = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
+    assert.ok(!cssSource.includes('#0b120f'), 'Dark eco green background #0b120f must be removed');
+    assert.ok(!cssSource.includes('#111a16'), 'Dark eco green card #111a16 must be removed');
+    assert.ok(cssSource.includes('#0b0f17'), 'Calm obsidian Dark Mode canvas #0b0f17 must be present');
+    assert.ok(cssSource.includes('.btn-soft-blue'), '.btn-soft-blue utility class must be defined');
+
+    const donorSearchSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/DonorSearch.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      !donorSearchSource.includes('dark:ring-white/70'),
+      'DonorSearch must not render glaring dark:ring-white/70 rings'
+    );
+
+    const headerSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/mobile/MobileAppHeader.tsx'),
+      'utf8'
+    );
+    assert.ok(!headerSource.includes('#090f0c'), 'Header must not use dark-green #090f0c');
+  });
 });
+

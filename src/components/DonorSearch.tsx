@@ -574,7 +574,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
         if (/^(d|donor-)\d+$/.test(d.id)) return false;
         return canSeekerViewDirectContact(d, isVerifiedSeeker).allowed;
       })
-      .slice(0, 12);
+      .slice(0, 20);
 
     if (toResolve.length === 0) return;
 
@@ -647,7 +647,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               <button
                 type="button"
                 onClick={onOpenRegister}
-                className="min-h-[42px] flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl btn-emerald cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[42px] flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl btn-soft-emerald cursor-pointer whitespace-nowrap shrink-0"
               >
                 <UserPlus className="w-4 h-4 shrink-0" />
                 <span>{lang === 'bn' ? '+ ডোনার হোন' : '+ Become Donor'}</span>
@@ -704,10 +704,8 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
             <button
               type="button"
               onClick={() => setSelectedGroup('ALL')}
-              className={`min-h-[46px] px-4 py-2 text-xs font-black rounded-xl cursor-pointer whitespace-nowrap shrink-0 transition-all ${
-                selectedGroup === 'ALL'
-                  ? 'bg-gradient-to-b from-rose-500 via-rose-600 to-red-700 text-white shadow-md shadow-rose-950/30 ring-2 ring-rose-400 dark:ring-white/70 scale-[1.02]'
-                  : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+              className={`min-h-[46px] px-4 py-2 text-xs font-black rounded-xl cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                selectedGroup === 'ALL' ? 'btn-crimson' : 'btn-surface'
               }`}
             >
               {lang === 'bn' ? 'সব গ্রুপ' : 'All'}
@@ -720,10 +718,8 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                   type="button"
                   key={group}
                   onClick={() => setSelectedGroup(group)}
-                  className={`min-h-[46px] min-w-[50px] px-3.5 py-2 text-xs sm:text-sm font-black rounded-xl cursor-pointer whitespace-nowrap shrink-0 transition-all ${
-                    isSelected
-                      ? 'bg-gradient-to-b from-rose-500 via-rose-600 to-red-700 text-white shadow-md shadow-rose-950/40 ring-2 ring-rose-400 dark:ring-white/70 scale-[1.04]'
-                      : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+                  className={`min-h-[46px] min-w-[50px] px-3.5 py-2 text-xs sm:text-sm font-black rounded-xl cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                    isSelected ? 'btn-crimson' : 'btn-surface'
                   }`}
                 >
                   {group}
@@ -895,7 +891,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                       : 'Use your live device GPS'
                 }
                 className={`flex-1 min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                  locationMode === 'GPS' && gpsAvailable ? 'btn-emerald' : 'btn-sky'
+                  locationMode === 'GPS' && gpsAvailable ? 'btn-soft-emerald' : 'btn-soft-blue'
                 }`}
               >
                 <LocateFixed className={`w-3.5 h-3.5 shrink-0 ${isLocatingGps ? 'animate-spin' : ''}`} />
@@ -962,8 +958,8 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                   }}
                   className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                     active
-                      ? 'btn-sky'
-                      : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-[#0d1322] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800'
+                      ? 'btn-soft-rose'
+                      : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-[#192232] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800'
                   }`}
                 >
                   {lang === 'bn' ? chip.labelBn : chip.labelEn}
@@ -1061,7 +1057,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               type="button"
               onClick={() => setOnlyAvailable((v) => !v)}
               className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                onlyAvailable ? 'btn-emerald' : 'btn-surface'
+                onlyAvailable ? 'btn-soft-emerald' : 'btn-surface'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -1072,11 +1068,11 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               type="button"
               onClick={() => setOnlyShortlisted((v) => !v)}
               className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                onlyShortlisted ? 'btn-amber' : 'btn-surface'
+                onlyShortlisted ? 'btn-soft-rose' : 'btn-surface'
               }`}
             >
               <Bookmark
-                className={`w-3.5 h-3.5 shrink-0 ${onlyShortlisted ? 'fill-white' : ''}`}
+                className={`w-3.5 h-3.5 shrink-0 ${onlyShortlisted ? 'fill-current' : ''}`}
               />
               <span className="tabular-nums">
                 {lang === 'bn'
@@ -1089,7 +1085,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               type="button"
               onClick={() => setShowMoreFilters((v) => !v)}
               className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                showMoreFilters || activeMoreFilterCount > 0 ? 'btn-indigo' : 'btn-surface'
+                showMoreFilters || activeMoreFilterCount > 0 ? 'btn-soft-blue' : 'btn-surface'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
@@ -1130,8 +1126,8 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
             onlyAvailable ||
             onlyVerified ||
             searchQuery.trim() !== '') && (
-            <div className="mt-2.5 p-2.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-sky-950 dark:text-sky-200 font-semibold">
+            <div className="mt-2.5 p-2.5 rounded-xl bg-sky-50/90 dark:bg-[#192232] border border-sky-200/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-sky-950 dark:text-slate-200 font-semibold">
                 {lang === 'bn'
                   ? `ডিরেক্টরিতে মোট ${donors.length} জন নিবন্ধিত রক্তদাতা আছেন (${selectedGroup !== 'ALL' ? `বর্তমানে ${selectedGroup} গ্রুপের ফিল্টার চালু` : 'ফিল্টার চালু'})।`
                   : `${donors.length} registered donors in directory (${selectedGroup !== 'ALL' ? `filtered for ${selectedGroup}` : 'filters active'}).`}
@@ -1139,7 +1135,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="min-h-[34px] px-3 py-1 rounded-lg btn-sky font-bold text-xs cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[34px] px-3 py-1 rounded-lg btn-soft-blue font-bold text-xs cursor-pointer whitespace-nowrap shrink-0"
               >
                 {lang === 'bn'
                   ? `সব রক্তের গ্রুপ দেখুন (${donors.length} জন)`
@@ -1155,7 +1151,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               type="button"
               onClick={() => setOnlyVerified((v) => !v)}
               className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                onlyVerified ? 'btn-sky' : 'btn-surface'
+                onlyVerified ? 'btn-soft-blue' : 'btn-surface'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -1166,7 +1162,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               type="button"
               onClick={() => setOnlyNightReady((v) => !v)}
               className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                onlyNightReady ? 'btn-violet' : 'btn-surface'
+                onlyNightReady ? 'btn-soft-rose' : 'btn-surface'
               }`}
             >
               <Moon className="w-3.5 h-3.5" />
@@ -1177,7 +1173,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
               type="button"
               onClick={() => setOnlyCampusClub((v) => !v)}
               className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                onlyCampusClub ? 'btn-indigo' : 'btn-surface'
+                onlyCampusClub ? 'btn-soft-emerald' : 'btn-surface'
               }`}
             >
               <GraduationCap className="w-3.5 h-3.5" />
@@ -1189,7 +1185,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                 type="button"
                 onClick={() => setIncludeNearbyDistricts((v) => !v)}
                 className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                  includeNearbyDistricts ? 'btn-teal' : 'btn-surface'
+                  includeNearbyDistricts ? 'btn-soft-emerald' : 'btn-surface'
                 }`}
               >
                 <Expand className="w-3.5 h-3.5 shrink-0" />
@@ -1363,7 +1359,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div
                           className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-black text-lg tracking-tight shrink-0 ${
-                            isAdminDonor ? 'btn-indigo' : 'btn-crimson'
+                            isAdminDonor ? 'btn-obsidian' : 'btn-crimson'
                           }`}
                         >
                           <span>{donor.bloodGroup}</span>
@@ -1456,13 +1452,13 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                               : 'Save donor to shortlist'
                           }
                           className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center cursor-pointer shrink-0 ${
-                            isShortlisted ? 'btn-amber' : 'btn-surface'
+                            isShortlisted ? 'btn-soft-rose' : 'btn-surface'
                           }`}
                         >
                           <Bookmark
                             className={`w-4 h-4 ${
                               isShortlisted
-                                ? 'fill-white text-white'
+                                ? 'fill-current text-rose-600 dark:text-rose-400'
                                 : 'text-slate-500 dark:text-slate-400'
                             }`}
                           />
@@ -1578,7 +1574,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                             href={directWaHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-emerald flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-soft-emerald flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
                             <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                             <span>WhatsApp</span>
@@ -1587,7 +1583,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                           <button
                             type="button"
                             onClick={() => onRevealPhone(donor)}
-                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-emerald flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-soft-emerald flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
                             <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                             <span>WhatsApp</span>
@@ -1597,18 +1593,18 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                         {directSmsHref ? (
                           <a
                             href={directSmsHref}
-                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-sky flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-surface flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
-                            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                            <MessageSquare className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                             <span>SMS</span>
                           </a>
                         ) : (
                           <button
                             type="button"
                             onClick={() => onRevealPhone(donor)}
-                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-sky flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-surface flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
-                            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                            <MessageSquare className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                             <span>SMS</span>
                           </button>
                         )}
@@ -1618,7 +1614,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                             href={effectiveFacebookUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-facebook flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="w-full min-h-[42px] px-2 py-2 text-xs font-bold rounded-xl btn-soft-blue flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
                             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                             <span>Facebook</span>
@@ -1631,7 +1627,7 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                           type="button"
                           onClick={() => onRevealPhone(donor)}
                           disabled={availabilityConfidence === 'DND'}
-                          className="w-full min-h-[44px] px-3 py-2 text-xs font-bold rounded-xl btn-sky flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                          className="w-full min-h-[44px] px-3 py-2 text-xs font-bold rounded-xl btn-soft-blue flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         >
                           <Lock className="w-3.5 h-3.5 shrink-0" />
                           <span>
@@ -1642,9 +1638,9 @@ const DonorSearchComponent: React.FC<DonorSearchProps> = ({
                           <button
                             type="button"
                             onClick={() => onStartChatWithDonor(donor)}
-                            className="w-full min-h-[44px] px-3 py-2 text-xs font-bold rounded-xl btn-violet flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="w-full min-h-[44px] px-3 py-2 text-xs font-bold rounded-xl btn-surface flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
-                            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                            <MessageSquare className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                             <span>{lang === 'bn' ? 'মেসেজ দিন' : 'Chat'}</span>
                           </button>
                         )}

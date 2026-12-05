@@ -25,7 +25,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Primary Mobile Navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-[#091120]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800/90 shadow-[0_-6px_24px_rgba(11,34,57,0.08)] pb-safe transition-colors"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-[#0e1420]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800/85 shadow-[0_-6px_24px_rgba(11,34,57,0.07)] pb-safe transition-colors"
     >
       <div className="max-w-lg mx-auto h-16 px-2 grid grid-cols-5 items-center gap-1.5">
         {/* 1. Home */}
